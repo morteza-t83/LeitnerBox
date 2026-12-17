@@ -1,6 +1,6 @@
 # Project Dependencies
 
-These are the initial dependencies agreed for the project. This list records the planned setup. Installed versions will be recorded in `package.json` and `pnpm-lock.yaml` when the project is initialized.
+These are the approved dependencies for the initial project setup. Version requirements are in `package.json` and resolved versions are in `pnpm-lock.yaml`.
 
 ## Runtime
 
