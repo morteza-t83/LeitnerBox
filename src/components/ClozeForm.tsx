@@ -1,11 +1,13 @@
 import { useState } from 'react'
 
-export function ClozeForm({ error, onSubmit, onCancel }: {
+export function ClozeForm({ initialSourceText = '', submitLabel = 'Create cloze flashcards', error, onSubmit, onCancel }: {
+  initialSourceText?: string
+  submitLabel?: string
   error: string | null
   onSubmit: (sourceText: string) => void
   onCancel: () => void
 }) {
-  const [sourceText, setSourceText] = useState('')
+  const [sourceText, setSourceText] = useState(initialSourceText)
 
   return (
     <form className="deck-form" onSubmit={event => {
@@ -17,7 +19,7 @@ export function ClozeForm({ error, onSubmit, onCancel }: {
       <textarea id="cloze-text" value={sourceText} onChange={event => setSourceText(event.target.value)} />
       {error && <p role="alert" className="error">{error}</p>}
       <div className="actions">
-        <button type="submit">Create cloze flashcards</button>
+        <button type="submit">{submitLabel}</button>
         <button type="button" className="secondary" onClick={onCancel}>Cancel</button>
       </div>
     </form>

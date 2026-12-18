@@ -31,3 +31,31 @@ test('editing one generated card as a regular flashcard removes its source metad
   expect(edited.flashcards[0]).toEqual({ id: first.id, deckId: 'deck', question: 'New question', answer: 'New answer', boxNumber: 1, nextReviewAtMs: 1000 })
   expect(edited.flashcards[1]).toEqual(second)
 })
+
+test('editing a cloze source retains matching cards and replaces changed blanks', () => {
+  const created = deckReducer(state, add)
+  const started = deckReducer(created, { type: 'start-study', id: 'study', deckId: 'deck', now: 1000 })
+  const graded = deckReducer(started, { type: 'record-answer', sessionId: 'study', flashcardId: created.flashcards[0].id, outcome: 'correct', now: 2000 })
+  const finished = deckReducer(graded, { type: 'end-study', sessionId: 'study', now: 3000 })
+  const edited = deckReducer(finished, { type: 'edit-cloze', id: 'cloze', deckId: 'deck', sourceText: '[[Moon]] circles the [[Earth]] near [[Mars]].', now: 4000 })
+  expect(edited.flashcards).toMatchObject([
+    { answer: 'Moon', boxNumber: 1, nextReviewAtMs: 4000 },
+    { id: created.flashcards[0].id, answer: 'Earth', question: 'Moon circles the ____ near Mars.', boxNumber: 2, nextReviewAtMs: 172802000 },
+    { answer: 'Mars', boxNumber: 1, nextReviewAtMs: 4000 },
+  ])
+  expect(edited.flashcards.some(card => card.id === created.flashcards[1].id)).toBe(false)
+})
+
+test('surrounding text changes preserve duplicate blanks independently', () => {
+  const created = deckReducer(state, { ...add, sourceText: '[[same]] then [[same]]' })
+  const started = deckReducer(created, { type: 'start-study', id: 'study', deckId: 'deck', now: 1000 })
+  const graded = deckReducer(started, { type: 'record-answer', sessionId: 'study', flashcardId: created.flashcards[0].id, outcome: 'correct', now: 2000 })
+  const edited = deckReducer(graded, { type: 'edit-cloze', id: 'cloze', deckId: 'deck', sourceText: 'First [[same]], second [[same]].', now: 4000 })
+  expect(edited.flashcards).toMatchObject([
+    { id: created.flashcards[0].id, question: 'First ____, second same.', boxNumber: 2, nextReviewAtMs: 172802000 },
+    { id: created.flashcards[1].id, question: 'First same, second ____.', boxNumber: 1, nextReviewAtMs: 1000 },
+  ])
+  expect(edited.studySession).toEqual(graded.studySession)
+  expect(() => deckReducer(edited, { type: 'edit-cloze', id: 'cloze', deckId: 'deck', sourceText: '[[different]]', now: 5000 })).toThrow('Finish your study session')
+  expect(() => deckReducer(edited, { type: 'edit-cloze', id: 'cloze', deckId: 'deck', sourceText: '[[unclosed', now: 5000 })).toThrow()
+})

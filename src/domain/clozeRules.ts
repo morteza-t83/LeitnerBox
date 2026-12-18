@@ -26,6 +26,36 @@ export function createClozeCards(cloze: Cloze, deckId: string, now: number): Fla
   })
 }
 
+export function getCloze(card: Flashcard): Cloze | undefined {
+  if (!('cloze' in card) || typeof card.cloze !== 'object' || card.cloze === null) return undefined
+  const { cloze } = card
+  if ('id' in cloze && typeof cloze.id === 'string'
+      && 'sourceText' in cloze && typeof cloze.sourceText === 'string') {
+    return { id: cloze.id, sourceText: cloze.sourceText }
+  }
+}
+
+export function editClozeCards(cloze: Cloze, deckId: string, now: number,
+  retainedCandidates: Flashcard[], existingIds: Set<string>): Flashcard[] {
+  const remaining = [...retainedCandidates]
+  let nextIndex = 0
+  return createClozeCards(cloze, deckId, now).map(card => {
+    const index = remaining.findIndex(previous => previous.answer === card.answer)
+    const previous = index < 0 ? undefined : remaining.splice(index, 1)[0]
+    let id = previous?.id
+    if (!id) {
+      do {
+        id = `${cloze.id}:${nextIndex++}`
+      } while (existingIds.has(id))
+      existingIds.add(id)
+    }
+    const clozeSource: ClozeSource = { id, clozeId: cloze.id, flashcardId: id, clozeBlank: card.answer }
+    return { ...card, id, cloze, clozeSource,
+      boxNumber: previous?.boxNumber ?? card.boxNumber,
+      nextReviewAtMs: previous?.nextReviewAtMs ?? card.nextReviewAtMs }
+  })
+}
+
 export function hasValidClozeMetadata(card: object): boolean {
   if (!('cloze' in card) && !('clozeSource' in card)) return true
   if (!('cloze' in card) || !('clozeSource' in card)) return false
@@ -45,9 +75,8 @@ export function hasValidClozeMetadata(card: object): boolean {
     if (!card.id.startsWith(prefix)) return false
     const index = Number(card.id.slice(prefix.length))
     if (!Number.isSafeInteger(index) || index < 0 || card.id !== `${prefix}${index}`) return false
-    const blankIndex = index * 2 + 1
-    return parts[blankIndex] === card.answer
-      && parts.map((part, partIndex) => partIndex === blankIndex ? '____' : part).join('') === card.question
+    return parts.some((part, blankIndex) => blankIndex % 2 === 1 && part === card.answer
+      && parts.map((text, partIndex) => partIndex === blankIndex ? '____' : text).join('') === card.question)
   } catch {
     return false
   }

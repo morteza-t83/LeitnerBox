@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { FlashcardForm } from '../components/FlashcardForm'
 import { ClozeForm } from '../components/ClozeForm'
+import { getCloze } from '../domain/clozeRules'
 import { useDecks } from '../state/DeckContext'
 
 export function DeckFlashcards({ deckId }: { deckId: string }) {
@@ -10,6 +11,8 @@ export function DeckFlashcards({ deckId }: { deckId: string }) {
   const [adding, setAdding] = useState<'regular' | 'cloze' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const selected = cards.find(card => card.id === editing)
+
+  const selectedCloze = selected && getCloze(selected)
 
   function closeForm() {
     setAdding(null)
@@ -26,12 +29,15 @@ export function DeckFlashcards({ deckId }: { deckId: string }) {
           <button onClick={() => { setError(null); setAdding('cloze') }}>Add cloze flashcards</button>
         </div>}
       </div>
-      {adding === 'cloze' && <ClozeForm error={error} onCancel={closeForm} onSubmit={sourceText => {
-        const problem = dispatch({ type: 'add-cloze', id: crypto.randomUUID(), deckId, sourceText, now: Date.now() })
+      {(adding === 'cloze' || selectedCloze) && <ClozeForm key={selected?.id ?? 'new-cloze'}
+        initialSourceText={selectedCloze?.sourceText} submitLabel={selectedCloze ? 'Save cloze sentence' : undefined} error={error} onCancel={closeForm} onSubmit={sourceText => {
+        const problem = selectedCloze
+          ? dispatch({ type: 'edit-cloze', id: selectedCloze.id, deckId, sourceText, now: Date.now() })
+          : dispatch({ type: 'add-cloze', id: crypto.randomUUID(), deckId, sourceText, now: Date.now() })
         setError(problem)
         if (!problem) closeForm()
       }} />}
-      {(adding === 'regular' || selected) && (
+      {(adding === 'regular' || (selected && !selectedCloze)) && (
         <FlashcardForm key={selected?.id ?? 'new'}
           initialQuestion={selected?.question ?? ''}
           initialAnswer={selected?.answer ?? ''}
@@ -56,7 +62,7 @@ export function DeckFlashcards({ deckId }: { deckId: string }) {
               <p><strong>Answer</strong> {card.answer}</p>
               <p className="due">Box {card.boxNumber}</p>
               <div className="actions">
-                <button className="secondary" disabled={Boolean(adding || selected)} onClick={() => { setError(null); setEditing(card.id) }}>{'cloze' in card ? 'Edit as regular flashcard' : 'Edit flashcard'}</button>
+                <button className="secondary" disabled={Boolean(adding || selected)} onClick={() => { setError(null); setEditing(card.id) }}>{getCloze(card) ? 'Edit cloze sentence' : 'Edit flashcard'}</button>
                 <button className="secondary" disabled={Boolean(adding || selected)} onClick={() => {
                   setError(dispatch({ type: 'remove-card', id: card.id }))
                 }}>Remove flashcard</button>
