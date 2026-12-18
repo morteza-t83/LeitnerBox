@@ -1,0 +1,39 @@
+import { expect, test } from 'vitest'
+import { deckReducer, initialState } from './deckReducer'
+import type { AppState } from './deckReducer'
+
+const state: AppState = {
+  ...initialState,
+  decks: [{ id: 'deck', name: 'French' }, { id: 'other', name: 'German' }],
+  flashcards: [
+    { id: 'second', deckId: 'deck', question: 'Q2', answer: 'A2', boxNumber: 1, nextReviewAtMs: 200 },
+    { id: 'first', deckId: 'deck', question: 'Q1', answer: 'A1', boxNumber: 2, nextReviewAtMs: 100 },
+    { id: 'later', deckId: 'deck', question: 'Q3', answer: 'A3', boxNumber: 1, nextReviewAtMs: 301 },
+    { id: 'other', deckId: 'other', question: 'Q4', answer: 'A4', boxNumber: 1, nextReviewAtMs: 0 },
+  ],
+}
+const start = { type: 'start-study', id: 'session', deckId: 'deck', now: 300 } as const
+
+test('starts one regular session with only the ordered cards due at its start', () => {
+  const started = deckReducer(state, start)
+  expect(started.studySession).toMatchObject({ mode: 'regular', flashcardIds: ['first', 'second'], answerHistory: [] })
+  expect(() => deckReducer(started, { ...start, deckId: 'other' })).toThrow()
+  expect(() => deckReducer(state, { ...start, now: 99 })).toThrow()
+})
+
+test('grades only the current card using the setting at submission and retains the original queue', () => {
+  const started = deckReducer(state, start)
+  const enabled = deckReducer(started, { type: 'set-test-mode', testMode: true })
+  const grade = { type: 'record-answer', sessionId: 'session', flashcardId: 'first', outcome: 'correct', now: 400 } as const
+  const graded = deckReducer(enabled, grade)
+  expect(graded.flashcards.find(card => card.id === 'first')).toMatchObject({ boxNumber: 3, nextReviewAtMs: 240400 })
+  expect(graded.studySession).toMatchObject({ flashcardIds: ['first', 'second'], answerHistory: [{
+    flashcardId: 'first', outcome: 'correct', previousBox: 2, nextBox: 3,
+    previousNextReviewAtMs: 100, nextReviewAtMs: 240400,
+  }] })
+  expect(() => deckReducer(graded, grade)).toThrow()
+  expect(graded.flashcards.find(card => card.id === 'later')).toEqual(state.flashcards[2])
+  const finished = deckReducer(graded, { ...grade, flashcardId: 'second', outcome: 'incorrect' })
+  expect(finished.studySession).toBeNull()
+  expect(finished.flashcards[0]).toMatchObject({ boxNumber: 1, nextReviewAtMs: 60400 })
+})

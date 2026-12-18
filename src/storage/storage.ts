@@ -78,8 +78,10 @@ function parseAppState(value: unknown): AppState | null {
   if (studySession) {
     const sessionCardIds = new Set(studySession.flashcardIds)
     if (sessionCardIds.size !== studySession.flashcardIds.length
-        || flashcards.some(card => sessionCardIds.has(card.id) && card.deckId !== studySession.deckId)
-        || studySession.answerHistory.some(answer => !sessionCardIds.has(answer.flashcardId))) return null
+        || studySession.flashcardIds.some(id => !flashcards.some(card => card.id === id && card.deckId === studySession.deckId))
+        || studySession.answerHistory.some((answer, index) => answer.flashcardId !== studySession.flashcardIds[index])
+        || studySession.undoNumber > studySession.answerHistory.length
+        || studySession.answerHistory.length - studySession.undoNumber >= studySession.flashcardIds.length) return null
   }
   return { decks, flashcards, settings, studySession }
 }

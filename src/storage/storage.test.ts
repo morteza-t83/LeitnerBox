@@ -1,5 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import { getDeckCounts } from '../domain/flashcardRules'
+import { getCurrentCardId, getStudyCounts } from '../domain/studyRules'
 import { initialState } from '../state/deckReducer'
 import { loadState, storageKey } from './storage'
 import { commitChange } from '../state/commitChange'
@@ -228,4 +229,34 @@ test.each([
   expect(loadState(storage).state).toEqual(initialState)
   expect(loadState(storage).error).toBeTruthy()
   expect(storage.getItem()).toBe(saved)
+})
+
+test('reload restores the queue and recorded answer together, including running counts', () => {
+  const storage = memoryStorage()
+  let state = commitChange(storage, initialState, { type: 'create', id: 'deck', name: 'French' })
+  for (const id of ['one', 'two', 'three']) {
+    state = commitChange(storage, state, { type: 'add-card', id, deckId: 'deck', question: id, answer: 'A', now: 100 })
+  }
+  state = commitChange(storage, state, { type: 'start-study', id: 'session', deckId: 'deck', now: 100 })
+  const grade = { type: 'record-answer', sessionId: 'session', flashcardId: 'one', outcome: 'correct', now: 200 } as const
+  const unavailable = { ...storage, setItem: () => { throw new Error('disk full') } }
+  expect(() => commitChange(unavailable, state, grade)).toThrow('Please try again')
+  expect(loadState(storage).state).toEqual(state)
+  const graded = commitChange(storage, state, grade)
+  const reloaded = loadState(storage)
+  expect(reloaded).toEqual({ state: graded, error: null })
+  expect(reloaded.state.flashcards[0]).toMatchObject({ boxNumber: 2, nextReviewAtMs: 172800200 })
+  const session = reloaded.state.studySession
+  if (!session) throw new Error('Expected to resume the session')
+  expect(getCurrentCardId(session)).toBe('two')
+  expect(getStudyCounts(session)).toEqual({ total: 3, correct: 1, incorrect: 0 })
+  expect(() => commitChange(storage, reloaded.state, { type: 'remove-card', id: 'two' })).toThrow()
+  const next = commitChange(storage, reloaded.state, { ...grade, flashcardId: 'two', outcome: 'incorrect' })
+  const nextSession = loadState(storage).state.studySession
+  if (!nextSession) throw new Error('Expected to resume the session')
+  expect(getCurrentCardId(nextSession)).toBe('three')
+  expect(getStudyCounts(nextSession)).toEqual({ total: 3, correct: 1, incorrect: 1 })
+  const ended = commitChange(storage, next, { type: 'end-study', sessionId: 'session' })
+  expect(ended.studySession).toBeNull()
+  expect(ended.flashcards[2]).toEqual(state.flashcards[2])
 })
