@@ -24,3 +24,14 @@ export function getDeckCounts(cards: Flashcard[], deckId: string, now: number) {
 export function isDue(card: Flashcard, now: number) {
   return card.nextReviewAtMs <= now
 }
+
+export type ReviewStatus = 'all' | 'due' | 'not-due'
+
+export function filterFlashcards(cards: readonly Flashcard[], query: string, status: ReviewStatus, now: number) {
+  const search = query.toLowerCase()
+  return cards.filter(card => {
+    const matchesText = card.question.toLowerCase().includes(search) || card.answer.toLowerCase().includes(search)
+    const matchesStatus = status === 'all' || isDue(card, now) === (status === 'due')
+    return matchesText && matchesStatus
+  })
+}

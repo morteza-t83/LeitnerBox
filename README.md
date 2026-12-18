@@ -8,6 +8,8 @@ Choose Start study on a deck page to review its currently due cards, oldest firs
 
 Enable Timed mode before starting a session to give each card a 15-second deadline. The countdown continues while the browser tab is inactive, warns during the final five seconds, and records an incorrect answer automatically when time expires. Reloading resumes the timed session with a fresh countdown for the current card. Timed results also show the number of timeouts.
 
+Open All Flashcards to search questions and answers across decks as you type. Combine your search with the All, Due, or Not Due review-status filter. Results show each card's deck and review status.
+
 ## Local setup
 
 Use Node.js 24 LTS and the pnpm version pinned in `package.json`.
