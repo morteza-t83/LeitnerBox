@@ -59,3 +59,22 @@ test('surrounding text changes preserve duplicate blanks independently', () => {
   expect(() => deckReducer(edited, { type: 'edit-cloze', id: 'cloze', deckId: 'deck', sourceText: '[[different]]', now: 5000 })).toThrow('Finish your study session')
   expect(() => deckReducer(edited, { type: 'edit-cloze', id: 'cloze', deckId: 'deck', sourceText: '[[unclosed', now: 5000 })).toThrow()
 })
+
+test('changing the first of two identical blanks preserves the second card', () => {
+  const created = deckReducer(state, { ...add, sourceText: 'First [[same]], second [[same]].' })
+  const started = deckReducer(created, { type: 'start-study', id: 'study', deckId: 'deck', now: 1000 })
+  const graded = deckReducer(started, { type: 'record-answer', sessionId: 'study', flashcardId: created.flashcards[0].id, outcome: 'correct', now: 2000 })
+  const finished = deckReducer(graded, { type: 'record-answer', sessionId: 'study', flashcardId: created.flashcards[1].id, outcome: 'correct', now: 3000 })
+  const edited = deckReducer(finished, { type: 'edit-cloze', id: 'cloze', deckId: 'deck', sourceText: 'First [[new]], second [[same]].', now: 4000 })
+  expect(edited.flashcards).toMatchObject([
+    { answer: 'new', boxNumber: 1, nextReviewAtMs: 4000 },
+    { id: created.flashcards[1].id, answer: 'same', boxNumber: 2, nextReviewAtMs: 172803000 },
+  ])
+})
+
+test('editing a retained blank does not recreate a previously removed card', () => {
+  const created = deckReducer(state, add)
+  const removed = deckReducer(created, { type: 'remove-card', id: created.flashcards[0].id })
+  const edited = deckReducer(removed, { type: 'edit-cloze', id: 'cloze', deckId: 'deck', sourceText: 'Our [[Earth]] circles the [[Sun]].', now: 4000 })
+  expect(edited.flashcards).toMatchObject([{ id: created.flashcards[1].id, answer: 'Sun', nextReviewAtMs: 1000 }])
+})

@@ -287,3 +287,10 @@ test('edited cloze source and independent review schedules survive reload and ex
   const editedAgain = commitChange(storage, restored, { type: 'edit-cloze', id: 'cloze', deckId: 'deck', sourceText: 'Our [[Earth]].', now: 5000 })
   expect(editedAgain.flashcards).toMatchObject([{ id: created.flashcards[0].id, boxNumber: 2, nextReviewAtMs: 172802000, question: 'Our ____.' }])
 })
+
+test('import rejects multiple generated cards claiming the same blank', () => {
+  const card = { id: 'cloze:0', deckId: 'deck', question: '____.', answer: 'Earth', boxNumber: 1, nextReviewAtMs: 1000,
+    cloze: { id: 'cloze', sourceText: '[[Earth]].' }, clozeSource: { id: 'cloze:0', clozeId: 'cloze', flashcardId: 'cloze:0', clozeBlank: 'Earth' } }
+  const duplicate = { ...card, id: 'cloze:1', clozeSource: { ...card.clozeSource, id: 'cloze:1', flashcardId: 'cloze:1' } }
+  expect(() => parseImport(JSON.stringify({ decks: [{ id: 'deck', name: 'Science' }], flashcards: [card, duplicate] }))).toThrow('Invalid cloze card group')
+})
