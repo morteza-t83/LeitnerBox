@@ -1,6 +1,6 @@
 # Leitner Box
 
-Leitner Box is a client-side flashcard project that uses React, TypeScript, and Vite. The initial scaffold renders a title screen.
+Leitner Box is a client-side flashcard project that uses React, TypeScript, and Vite. Create and rename saved decks from the Decks page. Decks are stored in the browser and restored after reloading. Select a deck name to open its flashcard page.
 
 ## Local setup
 
@@ -19,7 +19,7 @@ Open the local URL printed by Vite.
 | --- | --- |
 | `pnpm typecheck` | Check TypeScript in strict mode. |
 | `pnpm lint` | Run ESLint with the TypeScript and React Hooks rules. |
-| `pnpm test` | Run Vitest once in Node.js. The scaffold permits an empty suite until tests are added. |
+| `pnpm test` | Run Vitest once in Node.js. |
 | `pnpm build` | Check TypeScript and build the production bundle into `dist/`. |
 | `pnpm preview` | Serve the production bundle locally after a build. |
 
