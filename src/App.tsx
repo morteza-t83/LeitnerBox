@@ -1,4 +1,5 @@
 import { NavLink, Navigate, Route, Routes, useMatch } from 'react-router'
+import { AllFlashcardsPage } from './pages/AllFlashcardsPage'
 import { DeckListPage } from './pages/DeckListPage'
 import { DeckPage } from './pages/DeckPage'
 import { SettingsPage } from './pages/SettingsPage'
@@ -34,7 +35,7 @@ export function App() {
           <Route path="/decks" element={<DeckListPage />} />
           <Route path="/decks/:deckId/cards" element={<DeckPage />} />
           <Route path="/study" element={<StudyPage />} />
-          <Route path="/flashcards" element={<section><h1>All Flashcards</h1><p className="empty">Flashcard management is coming in a later update.</p></section>} />
+          <Route path="/flashcards" element={<AllFlashcardsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/decks" replace />} />
         </Routes>
