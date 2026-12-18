@@ -4,7 +4,7 @@ Leitner Box is a client-side flashcard project that uses React, TypeScript, and 
 
 On the Settings page, enable Test mode to use review intervals of 1, 2, 4, 8, and 16 minutes instead of days for future answers. The setting is saved in the browser, and toggling it preserves existing review times.
 
-Choose Start study on a deck page to review its currently due cards, oldest first. Reveal each answer before grading it. Progress and review scheduling are saved together after each grade. Reload the study page or choose Resume study to continue an unfinished session. Use End session to leave the remaining cards unchanged.
+Choose Start study on a deck page to review its currently due cards, oldest first. Reveal each answer before grading it. Progress and review scheduling are saved together after each grade. Reload the study page or choose Resume study to continue an unfinished session. Use End session to leave the remaining cards unchanged. After the last answer or an early exit, the results screen shows correct and incorrect counts, success percentage for answered cards, elapsed time since the session started, and how many cards changed boxes.
 
 ## Local setup
 
