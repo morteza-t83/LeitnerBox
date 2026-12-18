@@ -1,3 +1,4 @@
+import { importDecks } from './importDecks'
 import type { Deck } from '../domain/Deck'
 import type { Flashcard } from '../domain/Flashcard'
 import type { StudySession } from '../domain/StudySession'
@@ -20,6 +21,7 @@ export interface AppState {
 export const initialState: AppState = { decks: [], flashcards: [], settings: { testMode: false } }
 
 export type DeckAction =
+  | { type: 'import'; data: { decks: Deck[]; flashcards: Flashcard[] }; confirmedReplacementIds: string[] }
   | { type: 'create'; id: string; name: string }
   | { type: 'rename'; id: string; name: string }
   | { type: 'delete'; id: string }
@@ -32,6 +34,7 @@ export type DeckAction =
   | { type: 'end-study'; sessionId: string; now: number; flashcardId?: string; deadline?: number }
 
 export function deckReducer(state: AppState, action: DeckAction): AppState {
+  if (action.type === 'import') return importDecks(state, action.data, action.confirmedReplacementIds)
   if (action.type === 'record-answer') return recordAnswer(state, action)
   if (action.type === 'end-study') {
     if (state.studySession?.id !== action.sessionId) throw new Error('Study session not found.')

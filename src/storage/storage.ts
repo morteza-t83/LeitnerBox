@@ -1,36 +1,17 @@
+import { isDeck, isFlashcard, isFiniteNumber } from '../domain/dataValidation'
 import type { Deck } from '../domain/Deck'
 import type { Flashcard } from '../domain/Flashcard'
 import type { StudySession } from '../domain/StudySession'
 import type { StudyAnswer } from '../domain/StudyAnswer'
 import type { Settings } from '../domain/Settings'
-import { isBoxNumber, isCardText, isValidFlashcardId } from '../domain/flashcardRules'
-import { isValidDeckId, isValidDeckName } from '../domain/deckRules'
+import { isBoxNumber, isValidFlashcardId } from '../domain/flashcardRules'
+import { isValidDeckId } from '../domain/deckRules'
 import { getAnsweredCount } from '../domain/studyRules'
 import type { AppState } from '../state/deckReducer'
 import { initialState } from '../state/deckReducer'
 
 export const storageKey = 'leitner-box'
 export type StateStorage = Pick<Storage, 'getItem' | 'setItem'>
-
-function isDeck(value: unknown): value is Deck {
-  return typeof value === 'object' && value !== null
-    && 'id' in value && isValidDeckId(value.id)
-    && 'name' in value && isValidDeckName(value.name)
-}
-
-function isFlashcard(value: unknown): value is Flashcard {
-  return typeof value === 'object' && value !== null
-    && 'id' in value && isValidFlashcardId(value.id)
-    && 'deckId' in value && isValidDeckId(value.deckId)
-    && 'question' in value && isCardText(value.question)
-    && 'answer' in value && isCardText(value.answer)
-    && 'boxNumber' in value && isBoxNumber(value.boxNumber)
-    && 'nextReviewAtMs' in value && isFiniteNumber(value.nextReviewAtMs)
-}
-
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value)
-}
 
 function isSettings(value: unknown): value is Settings {
   return typeof value === 'object' && value !== null
