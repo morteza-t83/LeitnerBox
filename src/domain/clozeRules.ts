@@ -56,25 +56,57 @@ export function editClozeCards(cloze: Cloze, deckId: string, now: number,
   })
   const matches = new Map<number, number>()
   const used = new Set<number>()
-  // Match repeated answers by their surrounding text first, then by occurrence order.
-  for (const contextMatches of [2, 1, 0]) {
+  const sameBlankCount = oldBlanks.length === newBlanks.length
+  if (sameBlankCount) {
+    // Unchanged answers at the same occurrence survive edits to surrounding text.
     newBlanks.forEach((blank, index) => {
-      if (matches.has(index)) return
-      const oldIndex = oldBlanks.findIndex((previous, candidate) => !used.has(candidate)
-        && previous.answer === blank.answer
-        && Number(previous.before === blank.before) + Number(previous.after === blank.after) >= contextMatches)
-      if (oldIndex < 0) return
-      matches.set(index, oldIndex)
-      used.add(oldIndex)
+      if (blank.answer !== oldBlanks[index].answer) return
+      matches.set(index, index)
+      used.add(index)
     })
+  }
+  // Equal-sized edits can replace answers in place. If blanks were inserted or
+  // removed, a neighboring text fragment can belong to a different occurrence.
+  newBlanks.forEach((blank, index) => {
+    if (matches.has(index)) return
+    const oldIndex = oldBlanks.findIndex((previous, candidate) => !used.has(candidate)
+      && previous.before === blank.before && previous.after === blank.after
+      && (sameBlankCount || previous.answer === blank.answer))
+    if (oldIndex < 0) return
+    matches.set(index, oldIndex)
+    used.add(oldIndex)
+  })
+
+  const remainingOld = oldBlanks.map((_, index) => index).filter(index => !used.has(index))
+  const remainingNew = newBlanks.map((_, index) => index).filter(index => !matches.has(index))
+  if (remainingOld.length === remainingNew.length) {
+    // With no evidence of an insertion or deletion, keep the remaining locations in order.
+    remainingNew.forEach((index, position) => matches.set(index, remainingOld[position]))
+  } else {
+    // Insertions and deletions can shift locations. Prefer matching answers with shared context.
+    for (const contextMatches of [1, 0]) {
+      remainingNew.forEach(index => {
+        if (matches.has(index)) return
+        const blank = newBlanks[index]
+        const oldIndex = remainingOld.find(candidate => {
+          const previous = oldBlanks[candidate]
+          return !used.has(candidate) && previous.answer === blank.answer
+            && Number(previous.before === blank.before) + Number(previous.after === blank.after) >= contextMatches
+        })
+        if (oldIndex === undefined) return
+        matches.set(index, oldIndex)
+        used.add(oldIndex)
+      })
+    }
   }
   const allocatedIds = new Set(existingIds)
   let nextIndex = 0
   return newBlanks.flatMap(({ question, answer }, index) => {
     const oldIndex = matches.get(index)
-    const previous = oldIndex === undefined ? undefined : oldCards[oldIndex]
+    const unchanged = oldIndex !== undefined && oldBlanks[oldIndex].answer === answer
+    const previous = unchanged ? oldCards[oldIndex] : undefined
     // An individually removed or converted card stays removed when its blank is retained.
-    if (oldIndex !== undefined && !previous) return []
+    if (unchanged && !previous) return []
     let id = previous?.id
     if (!id) {
       do {

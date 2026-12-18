@@ -273,15 +273,15 @@ test('edited cloze source and independent review schedules survive reload and ex
   const started = commitChange(storage, created, { type: 'start-study', id: 'study', deckId: 'deck', now: 1000 })
   const graded = commitChange(storage, started, { type: 'record-answer', sessionId: 'study', flashcardId: created.flashcards[0].id, outcome: 'correct', now: 2000 })
   const finished = commitChange(storage, graded, { type: 'end-study', sessionId: 'study', now: 3000 })
-  const sourceText = '[[Moon]] circles [[Earth]].'
+  const sourceText = '[[Earth]] circles [[Moon]].'
   const edited = commitChange(storage, finished, { type: 'edit-cloze', id: 'cloze', deckId: 'deck', sourceText, now: 4000 })
   const reloaded = loadState(storage)
   expect(reloaded.error).toBeNull()
   expect(reloaded.state.flashcards).toEqual(edited.flashcards)
   const imported = parseImport(serializeDecks(reloaded.state.decks, reloaded.state.flashcards))
   expect(imported.flashcards).toMatchObject([
-    { answer: 'Moon', boxNumber: 1, nextReviewAtMs: 4000, cloze: { sourceText } },
     { id: created.flashcards[0].id, answer: 'Earth', boxNumber: 2, nextReviewAtMs: 172802000, cloze: { sourceText } },
+    { answer: 'Moon', boxNumber: 1, nextReviewAtMs: 4000, cloze: { sourceText } },
   ])
   const restored = commitChange(storage, initialState, { type: 'import', data: imported, confirmedReplacements: [] })
   const editedAgain = commitChange(storage, restored, { type: 'edit-cloze', id: 'cloze', deckId: 'deck', sourceText: 'Our [[Earth]].', now: 5000 })
