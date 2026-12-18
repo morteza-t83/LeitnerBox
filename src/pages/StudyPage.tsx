@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import { Link } from 'react-router'
 import type { Flashcard } from '../domain/Flashcard'
 import type { StudySession } from '../domain/StudySession'
-import { getAnsweredCount, getCurrentCardId, getStudyCounts } from '../domain/studyRules'
+import { getAnsweredCount, getCardDeadline, getCurrentCardId, getSecondsRemaining, getStudyCounts, hasExpired, timedCardSeconds, timedWarningSeconds } from '../domain/studyRules'
 import type { getStudyResults, RegularOutcome } from '../domain/studyRules'
 import { useDecks } from '../state/DeckContext'
 import { StudyResults } from './StudyResults'
@@ -35,14 +35,45 @@ function StudyCard({ session, card, onFinish }: {
   const { dispatch } = useDecks()
   const [revealed, setRevealed] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [deadline] = useState(() => session.mode === 'timed' ? getCardDeadline(Date.now()) : undefined)
+  const [seconds, setSeconds] = useState(timedCardSeconds)
+  const warning = seconds <= timedWarningSeconds
   const { total, correct, incorrect } = getStudyCounts(session)
   const answered = getAnsweredCount(session)
 
   function grade(outcome: RegularOutcome) {
-    if (!revealed) return
-    const problem = dispatch({ type: 'record-answer', sessionId: session.id, flashcardId: card.id, outcome, now: Date.now() }, onFinish)
+    const now = Date.now()
+    if (!revealed && (deadline === undefined || !hasExpired(deadline, now))) return
+    const problem = dispatch({ type: 'record-answer', sessionId: session.id, flashcardId: card.id, outcome, now, deadline }, onFinish)
     setError(problem)
   }
+
+  const expire = useEffectEvent(() => grade('incorrect'))
+
+  useEffect(() => {
+    if (deadline === undefined) return
+    let expired = false
+    const refresh = () => {
+      if (expired) return
+      const remaining = getSecondsRemaining(deadline, Date.now())
+      setSeconds(remaining)
+      if (remaining === 0) {
+        expired = true
+        expire()
+      }
+    }
+    const interval = window.setInterval(refresh, 200)
+    const timeout = window.setTimeout(refresh, Math.max(0, deadline - Date.now()))
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    refresh()
+    return () => {
+      window.clearInterval(interval)
+      window.clearTimeout(timeout)
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [deadline])
 
   return (
     <>
@@ -51,20 +82,23 @@ function StudyCard({ session, card, onFinish }: {
         <span>Correct {correct}</span>
         <span>Incorrect {incorrect}</span>
       </div>
+      {deadline !== undefined && <p role="timer" className={warning ? 'study-timer warning' : 'study-timer'}>
+        {warning && 'Time running out · '}{seconds}s remaining
+      </p>}
       <div className="study-card">
         <h2>Question</h2>
         <p>{card.question}</p>
         {revealed && <div className="study-answer"><h2>Answer</h2><p>{card.answer}</p></div>}
       </div>
       <div className="study-controls">
-        {revealed ? <>
+        {deadline !== undefined && seconds === 0 ? <button onClick={() => grade('incorrect')}>Retry recording timeout</button> : revealed ? <>
           <button onClick={() => grade('correct')}>I knew it</button>
           <button className="secondary" onClick={() => grade('incorrect')}>I didn’t know it</button>
         </> : <button onClick={() => setRevealed(true)}>Reveal answer</button>}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="danger" onClick={() => {
-        const problem = dispatch({ type: 'end-study', sessionId: session.id, now: Date.now() }, onFinish)
+        const problem = dispatch({ type: 'end-study', sessionId: session.id, flashcardId: card.id, deadline, now: Date.now() }, onFinish)
         setError(problem)
       }}>End session</button>
     </>

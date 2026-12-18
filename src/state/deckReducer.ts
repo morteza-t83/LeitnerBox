@@ -1,10 +1,11 @@
 import type { Deck } from '../domain/Deck'
 import type { Flashcard } from '../domain/Flashcard'
 import type { StudySession } from '../domain/StudySession'
+import type { StudyAnswer } from '../domain/StudyAnswer'
 import type { Settings } from '../domain/Settings'
 import { isCardText, isValidFlashcardId } from '../domain/flashcardRules'
 import { isValidDeckId, isValidDeckName } from '../domain/deckRules'
-import { getAnsweredCount, getCurrentCardId, getDueCards, getStudyResults } from '../domain/studyRules'
+import { getAnsweredCount, getCurrentCardId, getDueCards, getStudyResults, hasExpired } from '../domain/studyRules'
 import type { RegularOutcome } from '../domain/studyRules'
 import { scheduleReview } from '../domain/leitnerRules'
 
@@ -26,15 +27,23 @@ export type DeckAction =
   | { type: 'edit-card'; id: string; question: string; answer: string }
   | { type: 'remove-card'; id: string }
   | { type: 'set-test-mode'; testMode: boolean }
-  | { type: 'start-study'; id: string; deckId: string; now: number }
-  | { type: 'record-answer'; sessionId: string; flashcardId: string; outcome: RegularOutcome; now: number }
-  | { type: 'end-study'; sessionId: string; now: number }
+  | { type: 'start-study'; id: string; deckId: string; now: number; mode?: StudySession['mode'] }
+  | { type: 'record-answer'; sessionId: string; flashcardId: string; outcome: RegularOutcome; now: number; deadline?: number }
+  | { type: 'end-study'; sessionId: string; now: number; flashcardId?: string; deadline?: number }
 
 export function deckReducer(state: AppState, action: DeckAction): AppState {
   if (action.type === 'record-answer') return recordAnswer(state, action)
   if (action.type === 'end-study') {
     if (state.studySession?.id !== action.sessionId) throw new Error('Study session not found.')
     if (!Number.isFinite(action.now)) throw new Error('Invalid study end time.')
+    if (state.studySession.mode === 'timed' && action.deadline !== undefined
+        && action.flashcardId === getCurrentCardId(state.studySession) && hasExpired(action.deadline, action.now)) {
+      const updated = recordAnswer(state, {
+        ...action, type: 'record-answer', flashcardId: action.flashcardId, outcome: 'incorrect',
+      })
+      if (!updated.studySession) return updated
+      return { ...updated, studySession: null, studyResults: getStudyResults(updated.studySession, action.now) }
+    }
     return { ...state, studySession: null, studyResults: getStudyResults(state.studySession, action.now) }
   }
   if (action.type === 'start-study') {
@@ -44,7 +53,7 @@ export function deckReducer(state: AppState, action: DeckAction): AppState {
     const cards = getDueCards(state.flashcards, action.deckId, action.now)
     if (!cards.length) throw new Error('No flashcards are due for review.')
     return { ...state, studyResults: undefined, studySession: {
-      id: action.id, deckId: action.deckId, mode: 'regular', flashcardIds: cards.map(card => card.id),
+      id: action.id, deckId: action.deckId, mode: action.mode ?? 'regular', flashcardIds: cards.map(card => card.id),
       answerHistory: [], undoNumber: 0, elapsedMs: 0, lastStartedAtMs: action.now,
     } }
   }
@@ -115,15 +124,20 @@ function updateFlashcards(
 
 function recordAnswer(state: AppState, action: Extract<DeckAction, { type: 'record-answer' }>): AppState {
   const session = state.studySession
-  if (!session || session.id !== action.sessionId || session.mode !== 'regular'
+  if (!session || session.id !== action.sessionId
       || getCurrentCardId(session) !== action.flashcardId) {
     throw new Error('This flashcard is no longer the current study card.')
   }
   const card = state.flashcards.find(card => card.id === action.flashcardId && card.deckId === session.deckId)
   if (!card || !Number.isFinite(action.now)) throw new Error('Invalid study answer.')
-  const review = scheduleReview(card.boxNumber, action.outcome, action.now, state.settings)
-  const answerHistory = [...session.answerHistory.slice(0, getAnsweredCount(session)), {
-    flashcardId: card.id, outcome: action.outcome, previousBox: card.boxNumber,
+  if (session.mode === 'timed' && (action.deadline === undefined || !Number.isFinite(action.deadline))) {
+    throw new Error('Invalid timed study deadline.')
+  }
+  const outcome = session.mode === 'timed' && action.deadline !== undefined && hasExpired(action.deadline, action.now)
+    ? 'timeout' : action.outcome
+  const review = scheduleReview(card.boxNumber, outcome, action.now, state.settings)
+  const answerHistory: StudyAnswer[] = [...session.answerHistory.slice(0, getAnsweredCount(session)), {
+    flashcardId: card.id, outcome, previousBox: card.boxNumber,
     previousNextReviewAtMs: card.nextReviewAtMs, nextBox: review.boxNumber, nextReviewAtMs: review.nextReviewAtMs,
   }]
   const updatedSession = { ...session, answerHistory, undoNumber: 0 }

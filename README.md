@@ -6,6 +6,8 @@ On the Settings page, enable Test mode to use review intervals of 1, 2, 4, 8, an
 
 Choose Start study on a deck page to review its currently due cards, oldest first. Reveal each answer before grading it. Progress and review scheduling are saved together after each grade. Reload the study page or choose Resume study to continue an unfinished session. Use End session to leave the remaining cards unchanged. After the last answer or an early exit, the results screen shows correct and incorrect counts, success percentage for answered cards, elapsed time since the session started, and how many cards changed boxes.
 
+Enable Timed mode before starting a session to give each card a 15-second deadline. The countdown continues while the browser tab is inactive, warns during the final five seconds, and records an incorrect answer automatically when time expires. Reloading resumes the timed session with a fresh countdown for the current card. Timed results also show the number of timeouts.
+
 ## Local setup
 
 Use Node.js 24 LTS and the pnpm version pinned in `package.json`.

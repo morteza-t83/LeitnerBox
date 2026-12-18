@@ -62,3 +62,24 @@ test('ending before answering gives zero counts and percentage', () => {
   expect(finished.studyResults).toEqual({ correct: 0, incorrect: 0, successPercentage: 0, durationMs: 0, boxesChanged: 0 })
   expect(finished.flashcards).toEqual(state.flashcards)
 })
+
+test('timed sessions expire at the deadline and record only one answer per card', () => {
+  const started = deckReducer(state, { ...start, mode: 'timed' })
+  expect(started.studySession?.mode).toBe('timed')
+  const grade = { type: 'record-answer', sessionId: 'session', flashcardId: 'first', outcome: 'correct', now: 15300, deadline: 15300 } as const
+  const graded = deckReducer(started, grade)
+  expect(graded.studySession?.answerHistory[0]).toMatchObject({ outcome: 'timeout', previousBox: 2, nextBox: 1 })
+  expect(graded.flashcards.find(card => card.id === 'first')).toMatchObject({ boxNumber: 1, nextReviewAtMs: 86415300 })
+  expect(() => deckReducer(graded, grade)).toThrow()
+  const finished = deckReducer(graded, { ...grade, flashcardId: 'second', now: 30299, deadline: 30300 })
+  expect(finished.studyResults).toMatchObject({ correct: 1, incorrect: 1, boxesChanged: 2, timeouts: 1 })
+  expect(() => deckReducer(finished, grade)).toThrow()
+})
+
+test('ending timed study at expiry records the expired card and leaves remaining cards unchanged', () => {
+  const started = deckReducer(state, { ...start, mode: 'timed' })
+  const ended = deckReducer(started, { type: 'end-study', sessionId: 'session', flashcardId: 'first', deadline: 15300, now: 15300 })
+  expect(ended.studyResults).toMatchObject({ correct: 0, incorrect: 1, timeouts: 1 })
+  expect(ended.studySession).toBeNull()
+  expect(ended.flashcards[0]).toEqual(state.flashcards[0])
+})
