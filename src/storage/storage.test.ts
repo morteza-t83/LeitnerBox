@@ -12,6 +12,23 @@ function memoryStorage() {
   }
 }
 
+test('empty storage opens the initial state without an error or writing data', () => {
+  const storage = memoryStorage()
+  expect(loadState(storage)).toEqual({ state: initialState, error: null })
+  expect(storage.getItem()).toBeNull()
+})
+
+test('unavailable storage opens the initial state with error feedback', () => {
+  const storage = {
+    ...memoryStorage(),
+    getItem: () => { throw new Error('Storage access denied') },
+  }
+  expect(loadState(storage)).toEqual({
+    state: initialState,
+    error: 'Saved data could not be loaded. You can start with an empty deck list.',
+  })
+})
+
 test('creates and renames a deck that can be restored after reload', () => {
   const storage = memoryStorage()
   const created = commitChange(storage, initialState, { type: 'create', id: 'one', name: 'French' })
@@ -31,12 +48,56 @@ test.each(['{broken', '{"decks":null}', '{"decks":[{"id":"one","name":" " }]}', 
   expect(storage.getItem()).toBe(saved)
 })
 
+test.each(['{broken', '{"decks":null}'])('replaces invalid saved data only after a successful change (%s)', saved => {
+  const storage = memoryStorage()
+  storage.setItem(storageKey, saved)
+  const loaded = loadState(storage)
+  const create = { type: 'create', id: 'one', name: 'French' } as const
+  const unavailable = { ...storage, setItem: () => { throw new Error('Quota exceeded') } }
+
+  expect(loaded.error).toBeTruthy()
+  expect(() => commitChange(unavailable, loaded.state, create)).toThrow('Please try again')
+  expect(storage.getItem()).toBe(saved)
+  expect(loaded.state).toEqual(initialState)
+
+  const recovered = commitChange(storage, loaded.state, create)
+  expect(loadState(storage)).toEqual({ state: recovered, error: null })
+  expect(recovered.decks).toEqual([{ id: 'one', name: 'French' }])
+})
+
 test('a failed save leaves the previous deck name available when reloaded', () => {
   const storage = memoryStorage()
   const created = commitChange(storage, initialState, { type: 'create', id: 'one', name: 'French' })
   const unavailable = { ...storage, setItem: () => { throw new Error('disk full') } }
   expect(() => commitChange(unavailable, created, { type: 'rename', id: 'one', name: 'Spanish' })).toThrow('Please try again')
+  expect(created.decks).toEqual([{ id: 'one', name: 'French' }])
   expect(loadState(storage).state.decks[0].name).toBe('French')
+
+  const retried = commitChange(storage, created, { type: 'rename', id: 'one', name: 'Spanish' })
+  expect(retried.decks).toEqual([{ id: 'one', name: 'Spanish' }])
+  expect(loadState(storage)).toEqual({ state: retried, error: null })
+})
+
+test.each([
+  { boxNumber: 6 },
+  { nextReviewAtMs: 'tomorrow' },
+  { deckId: 'missing' },
+  { question: '' },
+])('rejects invalid flashcard data (%j) without overwriting storage', invalid => {
+  const storage = memoryStorage()
+  const saved = JSON.stringify({
+    decks: [{ id: 'one', name: 'French' }],
+    flashcards: [{
+      id: 'card', deckId: 'one', question: 'Hello', answer: 'Bonjour', boxNumber: 1, nextReviewAtMs: 1000,
+      ...invalid,
+    }],
+  })
+  storage.setItem(storageKey, saved)
+
+  const loaded = loadState(storage)
+  expect(loaded.state).toEqual(initialState)
+  expect(loaded.error).toBeTruthy()
+  expect(storage.getItem()).toBe(saved)
 })
 
 test.each(['.', '..', '\ud800'])('recovers from a saved deck with an unsafe URL identity (%j)', id => {
