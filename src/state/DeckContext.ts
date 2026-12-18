@@ -3,6 +3,7 @@ import type { AppState, DeckAction } from './deckReducer'
 
 interface DeckContextValue {
   state: AppState
+  now: number
   dispatch: (action: DeckAction) => string | null
 }
 

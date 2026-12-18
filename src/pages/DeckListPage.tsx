@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { DeckForm } from '../components/DeckForm'
+import { getDeckCounts } from '../domain/flashcardRules'
 import { useDecks } from '../state/DeckContext'
 
 export function DeckListPage() {
-  const { state, dispatch } = useDecks()
+  const { state, now, dispatch } = useDecks()
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -30,15 +31,18 @@ export function DeckListPage() {
         <p className="empty">No decks yet. Create a deck to get started.</p>
       ) : (
         <ul className="deck-list">
-          {state.decks.map(deck => (
-            <li key={deck.id}>
-              <Link className="deck-row" to={'/decks/' + encodeURIComponent(deck.id) + '/cards'}>
-                <strong>{deck.name}</strong>
-                <span>0 flashcards</span>
-                <span className="due">0 due</span>
-              </Link>
-            </li>
-          ))}
+          {state.decks.map(deck => {
+            const counts = getDeckCounts(state.flashcards, deck.id, now)
+            return (
+              <li key={deck.id}>
+                <Link className="deck-row" to={'/decks/' + encodeURIComponent(deck.id) + '/cards'}>
+                  <strong>{deck.name}</strong>
+                  <span>{counts.total} flashcards</span>
+                  <span className="due">{counts.due} due</span>
+                </Link>
+              </li>
+            )
+          })}
         </ul>
       )}
     </section>

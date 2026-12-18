@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { DeckForm } from '../components/DeckForm'
+import { DeckFlashcards } from './DeckFlashcards'
+import { getDeckCounts } from '../domain/flashcardRules'
 import { useDecks } from '../state/DeckContext'
 
 export function DeckPage() {
   const { deckId } = useParams()
-  const { state, dispatch } = useDecks()
+  const { state, now, dispatch } = useDecks()
   const [renaming, setRenaming] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const deck = state.decks.find(item => item.id === deckId)
@@ -31,9 +33,8 @@ export function DeckPage() {
           }}
         />
       )}
-      <p className="due">0 due for review</p>
-      <h2>Flashcards</h2>
-      <p className="empty">This deck is empty. Add your first flashcard when flashcard management is available.</p>
+      <p className="due">{getDeckCounts(state.flashcards, deck.id, now).due} due for review</p>
+      <DeckFlashcards key={deck.id} deckId={deck.id} />
     </section>
   )
 }
