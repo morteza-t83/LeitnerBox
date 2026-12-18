@@ -1,3 +1,4 @@
+import { ImportDecks } from './ImportDecks'
 import { useState } from 'react'
 import { useDecks } from '../state/DeckContext'
 import { downloadDecks } from '../storage/exportData'
@@ -32,6 +33,8 @@ export function SettingsPage() {
         </button>
         <p>Download all decks and flashcards with their current review progress.</p>
       </div>
+      <h2>Data import</h2>
+      <ImportDecks />
     </section>
   )
 }

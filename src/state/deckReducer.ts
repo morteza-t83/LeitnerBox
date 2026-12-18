@@ -1,3 +1,6 @@
+import type { DeckData } from '../domain/dataValidation'
+import { removeDecks } from './removeDecks'
+import { importDecks } from './importDecks'
 import type { Deck } from '../domain/Deck'
 import type { Flashcard } from '../domain/Flashcard'
 import type { StudySession } from '../domain/StudySession'
@@ -20,6 +23,7 @@ export interface AppState {
 export const initialState: AppState = { decks: [], flashcards: [], settings: { testMode: false } }
 
 export type DeckAction =
+  | { type: 'import'; data: DeckData; confirmedReplacements: Deck[] }
   | { type: 'create'; id: string; name: string }
   | { type: 'rename'; id: string; name: string }
   | { type: 'delete'; id: string }
@@ -32,6 +36,7 @@ export type DeckAction =
   | { type: 'end-study'; sessionId: string; now: number; flashcardId?: string; deadline?: number }
 
 export function deckReducer(state: AppState, action: DeckAction): AppState {
+  if (action.type === 'import') return importDecks(state, action.data, action.confirmedReplacements)
   if (action.type === 'record-answer') return recordAnswer(state, action)
   if (action.type === 'end-study') {
     if (state.studySession?.id !== action.sessionId) throw new Error('Study session not found.')
@@ -62,12 +67,7 @@ export function deckReducer(state: AppState, action: DeckAction): AppState {
   }
   if (action.type === 'delete') {
     if (!state.decks.some(deck => deck.id === action.id)) throw new Error('Deck not found.')
-    return {
-      ...state,
-      decks: state.decks.filter(deck => deck.id !== action.id),
-      flashcards: state.flashcards.filter(card => card.deckId !== action.id),
-      ...(state.studySession?.deckId === action.id ? { studySession: null } : {}),
-    }
+    return removeDecks(state, new Set([action.id]))
   }
   if (action.type === 'add-card' || action.type === 'edit-card' || action.type === 'remove-card') {
     return { ...state, flashcards: updateFlashcards(state, action) }

@@ -12,6 +12,8 @@ Open All Flashcards to search questions and answers across decks as you type. Co
 
 On Settings, choose Export decks and flashcards (JSON) to download `leitner-box.json`. The file contains `decks` and `flashcards` arrays with their IDs, deck relationships, box numbers, and next review times.
 
+To import a JSON file, choose it under Data import, review the deck and card counts, and select Import decks and flashcards. Confirm any same-name replacements. Canceling or rejecting an invalid or conflicting file leaves saved data unchanged. Replacing a deck also removes its unfinished study session.
+
 ## Local setup
 
 Use Node.js 24 LTS and the pnpm version pinned in `package.json`.
