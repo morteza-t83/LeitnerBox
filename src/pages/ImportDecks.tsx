@@ -56,8 +56,9 @@ export function ImportDecks() {
           setMessage(null)
         }} />
       <button type="button" disabled={!file || reading} onClick={() => void readFile()}>
-        {reading ? 'Reading file…' : 'Review import'}
+        Review import
       </button>
+      {reading && <p role="status">Reading file…</p>}
       {data && (
         <div>
           <p>Ready to import {data.decks.length} decks and {data.flashcards.length} flashcards.</p>
