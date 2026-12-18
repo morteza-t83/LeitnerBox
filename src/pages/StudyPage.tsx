@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useState } from 'react'
 import { Link } from 'react-router'
 import type { Flashcard } from '../domain/Flashcard'
 import type { StudySession } from '../domain/StudySession'
-import { getAnsweredCount, getCardDeadline, getCurrentCardId, getSecondsRemaining, getStudyCounts, hasExpired, timedCardSeconds, timedWarningSeconds } from '../domain/studyRules'
+import { canRedoAnswer, canUndoAnswer, getAnsweredCount, getCardDeadline, getCurrentCardId, getSecondsRemaining, getStudyCounts, hasExpired, timedCardSeconds, timedWarningSeconds } from '../domain/studyRules'
 import type { getStudyResults, RegularOutcome } from '../domain/studyRules'
 import { useDecks } from '../state/DeckContext'
 import { StudyResults } from './StudyResults'
@@ -32,7 +32,7 @@ export function StudyPage() {
 function StudyCard({ session, card, onFinish }: {
   session: StudySession; card: Flashcard; onFinish: (results: ReturnType<typeof getStudyResults>) => void
 }) {
-  const { dispatch } = useDecks()
+  const { state, dispatch } = useDecks()
   const [revealed, setRevealed] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [deadline] = useState(() => session.mode === 'timed' ? getCardDeadline(Date.now()) : undefined)
@@ -95,6 +95,14 @@ function StudyCard({ session, card, onFinish }: {
           <button onClick={() => grade('correct')}>I knew it</button>
           <button className="secondary" onClick={() => grade('incorrect')}>I didn’t know it</button>
         </> : <button onClick={() => setRevealed(true)}>Reveal answer</button>}
+      </div>
+      <div className="study-controls">
+        <button className="secondary" disabled={!canUndoAnswer(session, state.undoFloor)} onClick={() => {
+          setError(dispatch({ type: 'undo-answer', sessionId: session.id, flashcardId: card.id }))
+        }}>Undo answer</button>
+        <button className="secondary" disabled={!canRedoAnswer(session)} onClick={() => {
+          setError(dispatch({ type: 'redo-answer', sessionId: session.id, flashcardId: card.id }))
+        }}>Redo answer</button>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="danger" onClick={() => {

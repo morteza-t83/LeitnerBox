@@ -10,6 +10,8 @@ Choose Start study on a deck page to review its currently due cards, oldest firs
 
 Enable Timed mode before starting a session to give each card a 15-second deadline. The countdown continues while the browser tab is inactive, warns during the final five seconds, and records an incorrect answer automatically when time expires. Reloading resumes the timed session with a fresh countdown for the current card. Timed results also show the number of timeouts.
 
+During regular study, use Undo answer to return to the last answered card and restore its previous review schedule. Redo answer reapplies the original grade. Grading a card after undoing clears redo history. Reloading or ending the session clears undo and redo availability, while saved progress is retained. The controls are disabled in timed study.
+
 Open All Flashcards to search questions and answers across decks as you type. Combine your search with the All, Due, or Not Due review-status filter. Results show each card's deck and review status.
 
 On Settings, choose Export decks and flashcards (JSON) to download `leitner-box.json`. The file contains `decks` and `flashcards` arrays with their IDs, deck relationships, box numbers, and next review times.

@@ -13,6 +13,10 @@ import { initialState } from '../state/deckReducer'
 export const storageKey = 'leitner-box'
 export type StateStorage = Pick<Storage, 'getItem' | 'setItem'>
 
+export function getRecordedSession(session: AppState['studySession']) {
+  return session && { ...session, answerHistory: session.answerHistory.slice(0, getAnsweredCount(session)), undoNumber: 0 }
+}
+
 function isSettings(value: unknown): value is Settings {
   return typeof value === 'object' && value !== null
     && 'testMode' in value && typeof value.testMode === 'boolean'
@@ -64,7 +68,10 @@ function parseAppState(value: unknown): AppState | null {
         || studySession.undoNumber > studySession.answerHistory.length
         || getAnsweredCount(studySession) >= studySession.flashcardIds.length) return null
   }
-  return { decks, flashcards, settings, studySession }
+  const recorded = getRecordedSession(studySession)
+  const answered = recorded?.answerHistory.length ?? 0
+  return { decks, flashcards, settings, studySession: recorded,
+    ...(recorded?.mode === 'regular' && answered > 0 ? { undoFloor: answered } : {}) }
 }
 
 export function loadState(storage: StateStorage): { state: AppState; error: string | null } {
@@ -84,7 +91,7 @@ export function loadState(storage: StateStorage): { state: AppState; error: stri
 export function saveState(storage: StateStorage, state: AppState): void {
   try {
     const { decks, flashcards, settings, studySession } = state
-    storage.setItem(storageKey, JSON.stringify({ decks, flashcards, settings, studySession }))
+    storage.setItem(storageKey, JSON.stringify({ decks, flashcards, settings, studySession: getRecordedSession(studySession) }))
   } catch {
     throw new Error('Could not save your changes. Please try again.')
   }

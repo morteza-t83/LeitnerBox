@@ -5,7 +5,7 @@ import { getDeckCounts } from '../domain/flashcardRules'
 import { getCurrentCardId, getStudyCounts } from '../domain/studyRules'
 import { initialState } from '../state/deckReducer'
 import { loadState, storageKey } from './storage'
-import { commitChange } from '../state/commitChange'
+import { commitChange, readCurrentState } from '../state/commitChange'
 
 function memoryStorage() {
   let value: string | null = null
@@ -246,7 +246,7 @@ test('reload restores the queue and recorded answer together, including running 
   expect(loadState(storage).state).toEqual(state)
   const graded = commitChange(storage, state, grade)
   const reloaded = loadState(storage)
-  expect(reloaded).toEqual({ state: graded, error: null })
+  expect(reloaded).toEqual({ state: { ...graded, undoFloor: 1 }, error: null })
   expect(reloaded.state.flashcards[0]).toMatchObject({ boxNumber: 2, nextReviewAtMs: 172800200 })
   const session = reloaded.state.studySession
   if (!session) throw new Error('Expected to resume the session')
@@ -293,4 +293,34 @@ test('import rejects multiple generated cards claiming the same blank', () => {
     cloze: { id: 'cloze', sourceText: '[[Earth]].' }, clozeSource: { id: 'cloze:0', clozeId: 'cloze', flashcardId: 'cloze:0', clozeBlank: 'Earth' } }
   const duplicate = { ...card, id: 'cloze:1', clozeSource: { ...card.clozeSource, id: 'cloze:1', flashcardId: 'cloze:1' } }
   expect(() => parseImport(JSON.stringify({ decks: [{ id: 'deck', name: 'Science' }], flashcards: [card, duplicate] }))).toThrow('Invalid cloze card group')
+})
+
+test('reload preserves applied grades but clears undo and redo availability', () => {
+  const storage = memoryStorage()
+  let state = commitChange(storage, initialState, { type: 'create', id: 'deck', name: 'French' })
+  for (const id of ['one', 'two', 'three']) {
+    state = commitChange(storage, state, { type: 'add-card', id, deckId: 'deck', question: id, answer: 'A', now: 100 })
+  }
+  state = commitChange(storage, state, { type: 'start-study', id: 'session', deckId: 'deck', now: 100 })
+  const grade = { type: 'record-answer', sessionId: 'session', flashcardId: 'one', outcome: 'correct', now: 200 } as const
+  const undo = { type: 'undo-answer', sessionId: 'session', flashcardId: 'two' } as const
+  const graded = commitChange(storage, state, grade)
+  expect(() => commitChange(storage, loadState(storage).state, undo)).toThrow()
+  const second = commitChange(storage, graded, { ...grade, flashcardId: 'two' })
+  const undone = commitChange(storage, second, { ...undo, flashcardId: 'three' })
+  commitChange(storage, loadState(storage).state, { type: 'set-test-mode', testMode: true })
+  const synchronized = readCurrentState(storage, undone).state
+  expect(synchronized.settings.testMode).toBe(true)
+  expect(synchronized.studySession?.undoNumber).toBe(1)
+  const reapplied = commitChange(storage, synchronized, { ...undo, type: 'redo-answer' })
+  expect(reapplied.flashcards).toEqual(second.flashcards)
+  commitChange(storage, reapplied, { ...undo, flashcardId: 'three' })
+  const reloaded = loadState(storage).state
+  expect(reloaded.flashcards).toEqual(graded.flashcards)
+  expect(reloaded.studySession?.answerHistory).toHaveLength(1)
+  expect(reloaded.studySession?.undoNumber).toBe(0)
+  expect(() => commitChange(storage, reloaded, undo)).toThrow()
+  expect(() => commitChange(storage, reloaded, { ...undo, type: 'redo-answer' })).toThrow()
+  const newGrade = commitChange(storage, reloaded, { ...grade, flashcardId: 'two' })
+  expect(commitChange(storage, newGrade, { ...undo, flashcardId: 'three' }).flashcards).toEqual(undone.flashcards)
 })

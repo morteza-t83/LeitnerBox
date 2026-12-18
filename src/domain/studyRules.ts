@@ -33,6 +33,14 @@ export function getAnsweredCount(session: StudySession) {
   return session.answerHistory.length - session.undoNumber
 }
 
+export function canUndoAnswer(session: StudySession, undoFloor = 0) {
+  return session.mode === 'regular' && getAnsweredCount(session) > undoFloor
+}
+
+export function canRedoAnswer(session: StudySession) {
+  return session.mode === 'regular' && session.undoNumber > 0
+}
+
 export function getCurrentCardId(session: StudySession) {
   return session.flashcardIds[getAnsweredCount(session)]
 }

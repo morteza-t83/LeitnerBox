@@ -1,8 +1,8 @@
-import { useEffect, useReducer, useState } from 'react'
+import { useEffect, useReducer, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { AppState, DeckAction } from './deckReducer'
 import { DeckContext } from './DeckContext'
-import { commitChange } from './commitChange'
+import { commitChange, readCurrentState } from './commitChange'
 import { loadState, storageKey } from '../storage/storage'
 import type { StateStorage } from '../storage/storage'
 
@@ -14,6 +14,7 @@ const browserStorage: StateStorage = {
 export function DeckProvider({ children }: { children: ReactNode }) {
   const [loaded] = useState(() => loadState(browserStorage))
   const [state, publish] = useReducer((_previous: AppState, next: AppState) => next, loaded.state)
+  const latest = useRef(loaded.state)
   const [loadError, setLoadError] = useState(loaded.error)
   const [now, setNow] = useState(Date.now)
 
@@ -30,7 +31,8 @@ export function DeckProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     function sync(event: StorageEvent) {
       if (event.storageArea !== window.localStorage || (event.key !== storageKey && event.key !== null)) return
-      const saved = loadState(browserStorage)
+      const saved = readCurrentState(browserStorage, latest.current)
+      latest.current = saved.state
       publish(saved.state)
       setLoadError(saved.error)
       setNow(Date.now())
@@ -41,9 +43,10 @@ export function DeckProvider({ children }: { children: ReactNode }) {
 
   function persist(action: DeckAction, onFinish?: (results: NonNullable<AppState['studyResults']>) => void) {
     try {
-      const saved = loadState(browserStorage)
+      const saved = readCurrentState(browserStorage, latest.current)
       if (saved.error && !loadError) throw new Error(saved.error)
       const { studyResults, ...next } = commitChange(browserStorage, saved.state, action)
+      latest.current = next
       publish(next)
       if (studyResults) onFinish?.(studyResults)
       setNow(Date.now())
