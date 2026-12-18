@@ -4,7 +4,8 @@ import type { StudySession } from '../domain/StudySession'
 import type { Settings } from '../domain/Settings'
 import { isCardText, isValidFlashcardId } from '../domain/flashcardRules'
 import { isValidDeckId, isValidDeckName } from '../domain/deckRules'
-import { getCurrentCardId, getDueCards } from '../domain/studyRules'
+import { getAnsweredCount, getCurrentCardId, getDueCards } from '../domain/studyRules'
+import type { RegularOutcome } from '../domain/studyRules'
 import { scheduleReview } from '../domain/leitnerRules'
 
 export interface AppState {
@@ -25,7 +26,7 @@ export type DeckAction =
   | { type: 'remove-card'; id: string }
   | { type: 'set-test-mode'; testMode: boolean }
   | { type: 'start-study'; id: string; deckId: string; now: number }
-  | { type: 'record-answer'; sessionId: string; flashcardId: string; outcome: 'correct' | 'incorrect'; now: number }
+  | { type: 'record-answer'; sessionId: string; flashcardId: string; outcome: RegularOutcome; now: number }
   | { type: 'end-study'; sessionId: string }
 
 export function deckReducer(state: AppState, action: DeckAction): AppState {
@@ -119,13 +120,13 @@ function recordAnswer(state: AppState, action: Extract<DeckAction, { type: 'reco
   const card = state.flashcards.find(card => card.id === action.flashcardId && card.deckId === session.deckId)
   if (!card || !Number.isFinite(action.now)) throw new Error('Invalid study answer.')
   const review = scheduleReview(card.boxNumber, action.outcome, action.now, state.settings)
-  const answerHistory = [...session.answerHistory, {
+  const answerHistory = [...session.answerHistory.slice(0, getAnsweredCount(session)), {
     flashcardId: card.id, outcome: action.outcome, previousBox: card.boxNumber,
     previousNextReviewAtMs: card.nextReviewAtMs, nextBox: review.boxNumber, nextReviewAtMs: review.nextReviewAtMs,
   }]
   return {
     ...state,
     flashcards: state.flashcards.map(item => item.id === card.id ? { ...item, ...review } : item),
-    studySession: answerHistory.length === session.flashcardIds.length ? null : { ...session, answerHistory },
+    studySession: answerHistory.length === session.flashcardIds.length ? null : { ...session, answerHistory, undoNumber: 0 },
   }
 }

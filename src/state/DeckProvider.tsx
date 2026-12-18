@@ -1,10 +1,9 @@
-import { useEffect, useReducer, useRef, useState } from 'react'
+import { useEffect, useReducer, useState } from 'react'
 import type { ReactNode } from 'react'
-import { deckReducer } from './deckReducer'
-import type { DeckAction } from './deckReducer'
+import type { AppState, DeckAction } from './deckReducer'
 import { DeckContext } from './DeckContext'
 import { commitChange } from './commitChange'
-import { loadState } from '../storage/storage'
+import { loadState, storageKey } from '../storage/storage'
 import type { StateStorage } from '../storage/storage'
 
 const browserStorage: StateStorage = {
@@ -14,9 +13,8 @@ const browserStorage: StateStorage = {
 
 export function DeckProvider({ children }: { children: ReactNode }) {
   const [loaded] = useState(() => loadState(browserStorage))
-  const [state, dispatch] = useReducer(deckReducer, loaded.state)
+  const [state, publish] = useReducer((_previous: AppState, next: AppState) => next, loaded.state)
   const [loadError, setLoadError] = useState(loaded.error)
-  const latest = useRef(loaded.state)
   const [now, setNow] = useState(Date.now)
 
   useEffect(() => {
@@ -29,10 +27,24 @@ export function DeckProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  useEffect(() => {
+    function sync(event: StorageEvent) {
+      if (event.storageArea !== window.localStorage || (event.key !== storageKey && event.key !== null)) return
+      const saved = loadState(browserStorage)
+      publish(saved.state)
+      setLoadError(saved.error)
+      setNow(Date.now())
+    }
+    window.addEventListener('storage', sync)
+    return () => window.removeEventListener('storage', sync)
+  }, [])
+
   function persist(action: DeckAction) {
     try {
-      latest.current = commitChange(browserStorage, latest.current, action)
-      dispatch(action)
+      const saved = loadState(browserStorage)
+      if (saved.error && !loadError) throw new Error(saved.error)
+      const next = commitChange(browserStorage, saved.state, action)
+      publish(next)
       setNow(Date.now())
       setLoadError(null)
       return null

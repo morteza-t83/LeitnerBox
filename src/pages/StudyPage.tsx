@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import type { Flashcard } from '../domain/Flashcard'
 import type { StudySession } from '../domain/StudySession'
-import { getCurrentCardId, getStudyCounts } from '../domain/studyRules'
+import { getAnsweredCount, getCurrentCardId, getStudyCounts } from '../domain/studyRules'
+import type { RegularOutcome } from '../domain/studyRules'
 import { useDecks } from '../state/DeckContext'
 
 export function StudyPage() {
@@ -31,18 +32,19 @@ function StudyCard({ session, card, onFinish }: { session: StudySession; card: F
   const [revealed, setRevealed] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const { total, correct, incorrect } = getStudyCounts(session)
+  const answered = getAnsweredCount(session)
 
-  function grade(outcome: 'correct' | 'incorrect') {
+  function grade(outcome: RegularOutcome) {
     if (!revealed) return
     const problem = dispatch({ type: 'record-answer', sessionId: session.id, flashcardId: card.id, outcome, now: Date.now() })
     setError(problem)
-    if (!problem && correct + incorrect + 1 === total) onFinish()
+    if (!problem && answered + 1 === total) onFinish()
   }
 
   return (
     <>
       <div className="study-progress" aria-live="polite">
-        <strong>Card {correct + incorrect + 1} of {total}</strong>
+        <strong>Card {answered + 1} of {total}</strong>
         <span>Correct {correct}</span>
         <span>Incorrect {incorrect}</span>
       </div>
