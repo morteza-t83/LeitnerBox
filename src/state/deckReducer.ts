@@ -1,16 +1,18 @@
 import type { Deck } from '../domain/Deck'
 import type { Flashcard } from '../domain/Flashcard'
 import type { StudySession } from '../domain/StudySession'
+import type { Settings } from '../domain/Settings'
 import { isCardText, isValidFlashcardId } from '../domain/flashcardRules'
 import { isValidDeckId, isValidDeckName } from '../domain/deckRules'
 
 export interface AppState {
   decks: Deck[]
   flashcards: Flashcard[]
+  settings: Settings
   studySession?: StudySession | null
 }
 
-export const initialState: AppState = { decks: [], flashcards: [] }
+export const initialState: AppState = { decks: [], flashcards: [], settings: { testMode: false } }
 
 export type DeckAction =
   | { type: 'create'; id: string; name: string }
@@ -19,8 +21,12 @@ export type DeckAction =
   | { type: 'add-card'; id: string; deckId: string; question: string; answer: string; now: number }
   | { type: 'edit-card'; id: string; question: string; answer: string }
   | { type: 'remove-card'; id: string }
+  | { type: 'set-test-mode'; testMode: boolean }
 
 export function deckReducer(state: AppState, action: DeckAction): AppState {
+  if (action.type === 'set-test-mode') {
+    return { ...state, settings: { ...state.settings, testMode: action.testMode } }
+  }
   if (action.type === 'delete') {
     if (!state.decks.some(deck => deck.id === action.id)) throw new Error('Deck not found.')
     return {
