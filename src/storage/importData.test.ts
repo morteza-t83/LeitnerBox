@@ -17,7 +17,7 @@ test('imports an independent fixture additively and restores review progress on 
     },
   }
   const next = commitChange(storage, loadState(storage).state, {
-    type: 'import', data: parseImport(fixture), confirmedReplacementIds: [],
+    type: 'import', data: parseImport(fixture), confirmedReplacements: [],
   })
   expect(next.decks.map(deck => deck.name)).toEqual(['German', 'French'])
   expect(next.flashcards).toEqual([{
@@ -37,10 +37,10 @@ test('replacement requires confirmation and removes old cards while retaining un
     getItem: () => saved,
     setItem: (_key: string, value: string) => { saved = value },
   }
-  const action = { type: 'import' as const, data: parseImport(fixture), confirmedReplacementIds: [] }
+  const action = { type: 'import' as const, data: parseImport(fixture), confirmedReplacements: [] }
   expect(() => commitChange(storage, original, action)).toThrow('confirm')
   expect(loadState(storage).state).toEqual(original)
-  const next = commitChange(storage, original, { ...action, confirmedReplacementIds: ['old'] })
+  const next = commitChange(storage, original, { ...action, confirmedReplacements: [{ id: 'old', name: 'French' }] })
   expect(next.decks).toEqual([{ id: 'german', name: 'German' }, { id: 'french', name: 'French' }])
   expect(next.flashcards).toEqual(action.data.flashcards)
   expect(loadState(storage).state).toEqual(next)
@@ -51,6 +51,7 @@ test.each([
   '{"decks":[]}',
   '{"decks":[],"flashcards":[{"id":"orphan","deckId":"missing","question":"Q","answer":"A","boxNumber":1,"nextReviewAtMs":0}]}',
   fixture.replace('"boxNumber":3', '"boxNumber":9'),
+  fixture.replace('12345', '1e100'),
   fixture.replace('"name":"French"', '"name":""'),
 ])('rejects invalid import %s', json => {
   expect(() => parseImport(json)).toThrow()
@@ -71,7 +72,7 @@ test.each([
     setItem: () => { throw new Error('Unexpected write') },
   }
   expect(() => commitChange(storage, original, {
-    type: 'import', data: parseImport(fixture), confirmedReplacementIds: [],
+    type: 'import', data: parseImport(fixture), confirmedReplacements: [],
   })).toThrow(error)
   expect(loadState(storage).state).toEqual(original)
 })
@@ -79,4 +80,18 @@ test.each([
 test('exported data can be imported with all review progress intact', () => {
   const data = parseImport(fixture)
   expect(parseImport(serializeDecks(data.decks, data.flashcards))).toEqual(data)
+})
+
+test('rejects a stale confirmation when a deck has been renamed', () => {
+  const data = parseImport(fixture)
+  data.decks.push({ id: 'spanish', name: 'Spanish' })
+  const state = { ...initialState, decks: [{ id: 'old', name: 'Spanish' }] }
+  const storage = {
+    getItem: () => JSON.stringify(state),
+    setItem: () => { throw new Error('Unexpected write') },
+  }
+  expect(() => commitChange(storage, state, {
+    type: 'import', data, confirmedReplacements: [{ id: 'old', name: 'French' }],
+  })).toThrow('confirm')
+  expect(loadState(storage).state).toEqual(state)
 })

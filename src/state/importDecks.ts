@@ -1,5 +1,7 @@
 import type { Deck } from '../domain/Deck'
-import type { Flashcard } from '../domain/Flashcard'
+import { getDeckDataError } from '../domain/dataValidation'
+import type { DeckData } from '../domain/dataValidation'
+import { removeDecks } from './removeDecks'
 import type { AppState } from './deckReducer'
 
 export function getReplacements(existing: Deck[], incoming: Deck[]): Deck[] {
@@ -9,26 +11,21 @@ export function getReplacements(existing: Deck[], incoming: Deck[]): Deck[] {
 
 export function importDecks(
   state: AppState,
-  data: { decks: Deck[]; flashcards: Flashcard[] },
-  confirmedReplacementIds: string[],
+  data: DeckData,
+  confirmedReplacements: Deck[],
 ): AppState {
   const replacements = getReplacements(state.decks, data.decks)
   const removedIds = new Set(replacements.map(deck => deck.id))
-  if (removedIds.size !== confirmedReplacementIds.length || confirmedReplacementIds.some(id => !removedIds.has(id))) {
+  if (replacements.length !== confirmedReplacements.length
+      || replacements.some(deck => !confirmedReplacements.some(confirmed => confirmed.id === deck.id && confirmed.name === deck.name))) {
     throw new Error('The decks to replace have changed. Please confirm the import again.')
   }
 
-  const decks = [...state.decks.filter(deck => !removedIds.has(deck.id)), ...data.decks]
-  const flashcards = [...state.flashcards.filter(card => !removedIds.has(card.deckId)), ...data.flashcards]
-  if (new Set(decks.map(deck => deck.id)).size !== decks.length) {
-    throw new Error('Import conflicts with an existing deck ID.')
-  }
-  if (new Set(flashcards.map(card => card.id)).size !== flashcards.length) {
-    throw new Error('Import conflicts with an existing flashcard ID.')
-  }
+  const remaining = removeDecks(state, removedIds)
+  const decks = [...remaining.decks, ...data.decks]
+  const flashcards = [...remaining.flashcards, ...data.flashcards]
+  const conflict = getDeckDataError({ decks, flashcards })
+  if (conflict) throw new Error(conflict)
 
-  return {
-    ...state, decks, flashcards,
-    ...(state.studySession && removedIds.has(state.studySession.deckId) ? { studySession: null } : {}),
-  }
+  return { ...remaining, decks, flashcards }
 }

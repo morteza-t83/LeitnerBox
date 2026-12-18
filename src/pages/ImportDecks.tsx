@@ -37,7 +37,7 @@ export function ImportDecks() {
       setMessage('Import canceled.')
       return
     }
-    const problem = dispatch({ type: 'import', data, confirmedReplacementIds: replacements.map(deck => deck.id) })
+    const problem = dispatch({ type: 'import', data, confirmedReplacements: replacements })
     setError(problem)
     if (!problem) {
       setData(null)

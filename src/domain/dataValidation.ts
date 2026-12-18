@@ -16,11 +16,23 @@ export function isFlashcard(value: unknown): value is Flashcard {
     && 'question' in value && isCardText(value.question)
     && 'answer' in value && isCardText(value.answer)
     && 'boxNumber' in value && isBoxNumber(value.boxNumber)
-    && 'nextReviewAtMs' in value && isFiniteNumber(value.nextReviewAtMs)
+    && 'nextReviewAtMs' in value && isFiniteNumber(value.nextReviewAtMs) && Math.abs(value.nextReviewAtMs) <= 8.64e15
 }
 
 export function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)
 }
 
+export interface DeckData {
+  decks: Deck[]
+  flashcards: Flashcard[]
+}
 
+export function getDeckDataError({ decks, flashcards }: DeckData): string | null {
+  const deckIds = new Set(decks.map(deck => deck.id))
+  if (deckIds.size !== decks.length) return 'Duplicate deck ID.'
+  if (new Set(decks.map(deck => deck.name)).size !== decks.length) return 'Duplicate deck name.'
+  if (new Set(flashcards.map(card => card.id)).size !== flashcards.length) return 'Duplicate flashcard ID.'
+  if (flashcards.some(card => !deckIds.has(card.deckId))) return 'Flashcard refers to a missing deck.'
+  return null
+}

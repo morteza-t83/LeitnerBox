@@ -1,4 +1,4 @@
-import { ImportDecks } from '../components/ImportDecks'
+import { ImportDecks } from './ImportDecks'
 import { useState } from 'react'
 import { useDecks } from '../state/DeckContext'
 import { downloadDecks } from '../storage/exportData'

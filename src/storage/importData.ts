@@ -1,8 +1,10 @@
 import type { Deck } from '../domain/Deck'
 import type { Flashcard } from '../domain/Flashcard'
-import { isDeck, isFlashcard } from '../domain/dataValidation'
+import { getDeckDataError, isDeck, isFlashcard } from '../domain/dataValidation'
 
-export function parseImport(json: string): { decks: Deck[]; flashcards: Flashcard[] } {
+import type { DeckData } from '../domain/dataValidation'
+
+export function parseImport(json: string): DeckData {
   let value: unknown
   try {
     value = JSON.parse(json)
@@ -18,16 +20,7 @@ export function parseImport(json: string): { decks: Deck[]; flashcards: Flashcar
 
   const decks: Deck[] = value.decks
   const flashcards: Flashcard[] = value.flashcards
-  if (new Set(decks.map(deck => deck.name)).size !== decks.length) {
-    throw new Error('Import contains duplicate deck names.')
-  }
-  const deckIds = new Set(decks.map(deck => deck.id))
-  if (deckIds.size !== decks.length) throw new Error('Duplicate deck ID in import.')
-  if (new Set(flashcards.map(card => card.id)).size !== flashcards.length) {
-    throw new Error('Duplicate flashcard ID in import.')
-  }
-  if (flashcards.some(card => !deckIds.has(card.deckId))) {
-    throw new Error('Imported flashcard refers to a missing deck.')
-  }
+  const error = getDeckDataError({ decks, flashcards })
+  if (error) throw new Error(error)
   return { decks, flashcards }
 }

@@ -1,4 +1,4 @@
-import { isDeck, isFlashcard, isFiniteNumber } from '../domain/dataValidation'
+import { getDeckDataError, isDeck, isFlashcard, isFiniteNumber } from '../domain/dataValidation'
 import type { Deck } from '../domain/Deck'
 import type { Flashcard } from '../domain/Flashcard'
 import type { StudySession } from '../domain/StudySession'
@@ -50,8 +50,7 @@ function parseAppState(value: unknown): AppState | null {
   const savedCards = 'flashcards' in value ? value.flashcards : []
   if (!Array.isArray(savedCards) || !savedCards.every(isFlashcard)) return null
   const flashcards: Flashcard[] = savedCards
-  if (new Set(flashcards.map(card => card.id)).size !== flashcards.length
-      || flashcards.some(card => !deckIds.has(card.deckId))) return null
+  if (getDeckDataError({ decks, flashcards })) return null
   const settings = 'settings' in value ? value.settings : initialState.settings
   if (!isSettings(settings)) return null
   if (!('studySession' in value)) return { decks, flashcards, settings }
