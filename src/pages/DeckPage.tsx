@@ -51,6 +51,9 @@ export function DeckPage() {
       {!renaming && error && <p className="error" role="alert">{error}</p>}
       <p className="due">{getDeckCounts(state.flashcards, deck.id, now).due} due for review</p>
       <StudyStart key={`study-${deck.id}`} deckId={deck.id} />
+      {state.flashcards.some(card => card.deckId === deck.id) && (
+        <Link to={`/decks/${deck.id}/exam`}>Start written exam</Link>
+      )}
       <DeckFlashcards key={deck.id} deckId={deck.id} />
     </section>
   )
