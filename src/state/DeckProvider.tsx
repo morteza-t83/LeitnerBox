@@ -1,17 +1,11 @@
-import { createContext, useContext, useReducer, useRef, useState } from 'react'
+import { useReducer, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { deckReducer } from './deckReducer'
-import type { AppState, DeckAction } from './deckReducer'
+import type { DeckAction } from './deckReducer'
+import { DeckContext } from './DeckContext'
 import { commitChange } from './commitChange'
 import { loadState } from '../storage/storage'
 import type { StateStorage } from '../storage/storage'
-
-interface DeckContextValue {
-  state: AppState
-  dispatch: (action: DeckAction) => string | null
-}
-
-const DeckContext = createContext<DeckContextValue | null>(null)
 
 const browserStorage: StateStorage = {
   getItem: key => window.localStorage.getItem(key),
@@ -41,10 +35,4 @@ export function DeckProvider({ children }: { children: ReactNode }) {
       {children}
     </DeckContext.Provider>
   )
-}
-
-export function useDecks() {
-  const context = useContext(DeckContext)
-  if (!context) throw new Error('DeckProvider is required.')
-  return context
 }

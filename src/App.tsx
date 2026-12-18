@@ -1,7 +1,7 @@
 import { NavLink, Navigate, Route, Routes } from 'react-router'
 import { DeckListPage } from './pages/DeckListPage'
 import { DeckPage } from './pages/DeckPage'
-import { DeckProvider } from './state/DeckContext'
+import { DeckProvider } from './state/DeckProvider'
 
 export function App() {
   return (
