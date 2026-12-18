@@ -39,12 +39,13 @@ export function DeckProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('storage', sync)
   }, [])
 
-  function persist(action: DeckAction) {
+  function persist(action: DeckAction, onFinish?: (results: NonNullable<AppState['studyResults']>) => void) {
     try {
       const saved = loadState(browserStorage)
       if (saved.error && !loadError) throw new Error(saved.error)
-      const next = commitChange(browserStorage, saved.state, action)
+      const { studyResults, ...next } = commitChange(browserStorage, saved.state, action)
       publish(next)
+      if (studyResults) onFinish?.(studyResults)
       setNow(Date.now())
       setLoadError(null)
       return null

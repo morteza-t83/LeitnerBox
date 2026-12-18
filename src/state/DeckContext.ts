@@ -4,7 +4,7 @@ import type { AppState, DeckAction } from './deckReducer'
 interface DeckContextValue {
   state: AppState
   now: number
-  dispatch: (action: DeckAction) => string | null
+  dispatch: (action: DeckAction, onFinish?: (results: NonNullable<AppState['studyResults']>) => void) => string | null
 }
 
 export const DeckContext = createContext<DeckContextValue | null>(null)

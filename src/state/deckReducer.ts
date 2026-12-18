@@ -4,7 +4,7 @@ import type { StudySession } from '../domain/StudySession'
 import type { Settings } from '../domain/Settings'
 import { isCardText, isValidFlashcardId } from '../domain/flashcardRules'
 import { isValidDeckId, isValidDeckName } from '../domain/deckRules'
-import { getAnsweredCount, getCurrentCardId, getDueCards } from '../domain/studyRules'
+import { getAnsweredCount, getCurrentCardId, getDueCards, getStudyResults } from '../domain/studyRules'
 import type { RegularOutcome } from '../domain/studyRules'
 import { scheduleReview } from '../domain/leitnerRules'
 
@@ -13,6 +13,7 @@ export interface AppState {
   flashcards: Flashcard[]
   settings: Settings
   studySession?: StudySession | null
+  studyResults?: ReturnType<typeof getStudyResults>
 }
 
 export const initialState: AppState = { decks: [], flashcards: [], settings: { testMode: false } }
@@ -27,13 +28,14 @@ export type DeckAction =
   | { type: 'set-test-mode'; testMode: boolean }
   | { type: 'start-study'; id: string; deckId: string; now: number }
   | { type: 'record-answer'; sessionId: string; flashcardId: string; outcome: RegularOutcome; now: number }
-  | { type: 'end-study'; sessionId: string }
+  | { type: 'end-study'; sessionId: string; now: number }
 
 export function deckReducer(state: AppState, action: DeckAction): AppState {
   if (action.type === 'record-answer') return recordAnswer(state, action)
   if (action.type === 'end-study') {
     if (state.studySession?.id !== action.sessionId) throw new Error('Study session not found.')
-    return { ...state, studySession: null }
+    if (!Number.isFinite(action.now)) throw new Error('Invalid study end time.')
+    return { ...state, studySession: null, studyResults: getStudyResults(state.studySession, action.now) }
   }
   if (action.type === 'start-study') {
     if (state.studySession) throw new Error('Resume your unfinished study session first.')
@@ -41,7 +43,7 @@ export function deckReducer(state: AppState, action: DeckAction): AppState {
     if (!action.id.trim() || !Number.isFinite(action.now)) throw new Error('Invalid study session.')
     const cards = getDueCards(state.flashcards, action.deckId, action.now)
     if (!cards.length) throw new Error('No flashcards are due for review.')
-    return { ...state, studySession: {
+    return { ...state, studyResults: undefined, studySession: {
       id: action.id, deckId: action.deckId, mode: 'regular', flashcardIds: cards.map(card => card.id),
       answerHistory: [], undoNumber: 0, elapsedMs: 0, lastStartedAtMs: action.now,
     } }
@@ -124,9 +126,12 @@ function recordAnswer(state: AppState, action: Extract<DeckAction, { type: 'reco
     flashcardId: card.id, outcome: action.outcome, previousBox: card.boxNumber,
     previousNextReviewAtMs: card.nextReviewAtMs, nextBox: review.boxNumber, nextReviewAtMs: review.nextReviewAtMs,
   }]
+  const updatedSession = { ...session, answerHistory, undoNumber: 0 }
+  const finished = answerHistory.length === session.flashcardIds.length
   return {
     ...state,
     flashcards: state.flashcards.map(item => item.id === card.id ? { ...item, ...review } : item),
-    studySession: answerHistory.length === session.flashcardIds.length ? null : { ...session, answerHistory, undoNumber: 0 },
+    studySession: finished ? null : updatedSession,
+    ...(finished ? { studyResults: getStudyResults(updatedSession, action.now) } : {}),
   }
 }

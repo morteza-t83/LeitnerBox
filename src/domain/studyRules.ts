@@ -28,3 +28,16 @@ export function getStudyCounts(session: StudySession) {
   const correct = recorded.filter(answer => answer.outcome === 'correct').length
   return { total: session.flashcardIds.length, correct, incorrect: recorded.length - correct }
 }
+
+export function getStudyResults(session: StudySession, now: number) {
+  const { correct, incorrect } = getStudyCounts(session)
+  const answered = getAnsweredCount(session)
+  return {
+    correct,
+    incorrect,
+    successPercentage: answered === 0 ? 0 : correct / answered * 100,
+    durationMs: session.elapsedMs + Math.max(0, now - session.lastStartedAtMs),
+    boxesChanged: session.answerHistory.slice(0, answered)
+      .filter(answer => answer.previousBox !== answer.nextBox).length,
+  }
+}

@@ -111,6 +111,18 @@ button:disabled { opacity: 0.6; cursor: default; }
 .study-controls { display: flex; gap: var(--space-2); }
 .study-controls button { flex: 1; }
 .study-page > button { justify-self: start; }
+.study-results { display: grid; gap: var(--space-1); margin: 0; }
+.study-results div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--space-1);
+}
+.study-results dd { margin: 0; font-weight: 700; }
 @media (max-width: 30rem) {
   .study-progress, .study-controls { flex-direction: column; gap: var(--space-1); }
   .study-card { padding: var(--space-2); }

@@ -37,3 +37,28 @@ test('grades only the current card using the setting at submission and retains t
   expect(finished.studySession).toBeNull()
   expect(finished.flashcards[0]).toMatchObject({ boxNumber: 1, nextReviewAtMs: 60400 })
 })
+
+test('natural completion includes the last answer in the results and frees the session slot', () => {
+  const started = deckReducer(state, start)
+  const graded = deckReducer(started, { type: 'record-answer', sessionId: 'session', flashcardId: 'first', outcome: 'correct', now: 400 })
+  const finished = deckReducer(graded, { type: 'record-answer', sessionId: 'session', flashcardId: 'second', outcome: 'incorrect', now: 2300 })
+  expect(finished.studyResults).toEqual({ correct: 1, incorrect: 1, successPercentage: 50, durationMs: 2000, boxesChanged: 1 })
+  expect(finished.studySession).toBeNull()
+  expect(deckReducer(finished, { ...start, id: 'new', deckId: 'other' }).studyResults).toBeUndefined()
+})
+
+test('early exit reports only answered cards and preserves unanswered cards', () => {
+  const started = deckReducer(state, start)
+  const graded = deckReducer(started, { type: 'record-answer', sessionId: 'session', flashcardId: 'first', outcome: 'correct', now: 400 })
+  const finished = deckReducer(graded, { type: 'end-study', sessionId: 'session', now: 1300 })
+  expect(finished.studyResults).toEqual({ correct: 1, incorrect: 0, successPercentage: 100, durationMs: 1000, boxesChanged: 1 })
+  expect(finished.studySession).toBeNull()
+  expect(finished.flashcards[0]).toEqual(state.flashcards[0])
+  expect(deckReducer(finished, { ...start, id: 'new' }).studySession?.flashcardIds).toEqual(['second'])
+})
+
+test('ending before answering gives zero counts and percentage', () => {
+  const finished = deckReducer(deckReducer(state, start), { type: 'end-study', sessionId: 'session', now: 300 })
+  expect(finished.studyResults).toEqual({ correct: 0, incorrect: 0, successPercentage: 0, durationMs: 0, boxesChanged: 0 })
+  expect(finished.flashcards).toEqual(state.flashcards)
+})

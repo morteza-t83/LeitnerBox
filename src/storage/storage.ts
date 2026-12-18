@@ -103,7 +103,8 @@ export function loadState(storage: StateStorage): { state: AppState; error: stri
 
 export function saveState(storage: StateStorage, state: AppState): void {
   try {
-    storage.setItem(storageKey, JSON.stringify(state))
+    const { decks, flashcards, settings, studySession } = state
+    storage.setItem(storageKey, JSON.stringify({ decks, flashcards, settings, studySession }))
   } catch {
     throw new Error('Could not save your changes. Please try again.')
   }
