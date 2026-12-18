@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { DeckForm } from '../components/DeckForm'
 import { DeckFlashcards } from './DeckFlashcards'
+import { StudyStart } from './StudyStart'
 import { getDeckCounts } from '../domain/flashcardRules'
 import { useDecks } from '../state/DeckContext'
 
@@ -49,6 +50,7 @@ export function DeckPage() {
       )}
       {!renaming && error && <p className="error" role="alert">{error}</p>}
       <p className="due">{getDeckCounts(state.flashcards, deck.id, now).due} due for review</p>
+      <StudyStart key={`study-${deck.id}`} deckId={deck.id} />
       <DeckFlashcards key={deck.id} deckId={deck.id} />
     </section>
   )

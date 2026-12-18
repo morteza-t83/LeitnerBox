@@ -5,6 +5,7 @@ import type { StudyAnswer } from '../domain/StudyAnswer'
 import type { Settings } from '../domain/Settings'
 import { isBoxNumber, isCardText, isValidFlashcardId } from '../domain/flashcardRules'
 import { isValidDeckId, isValidDeckName } from '../domain/deckRules'
+import { getAnsweredCount } from '../domain/studyRules'
 import type { AppState } from '../state/deckReducer'
 import { initialState } from '../state/deckReducer'
 
@@ -78,8 +79,10 @@ function parseAppState(value: unknown): AppState | null {
   if (studySession) {
     const sessionCardIds = new Set(studySession.flashcardIds)
     if (sessionCardIds.size !== studySession.flashcardIds.length
-        || flashcards.some(card => sessionCardIds.has(card.id) && card.deckId !== studySession.deckId)
-        || studySession.answerHistory.some(answer => !sessionCardIds.has(answer.flashcardId))) return null
+        || studySession.flashcardIds.some(id => !flashcards.some(card => card.id === id && card.deckId === studySession.deckId))
+        || studySession.answerHistory.some((answer, index) => answer.flashcardId !== studySession.flashcardIds[index])
+        || studySession.undoNumber > studySession.answerHistory.length
+        || getAnsweredCount(studySession) >= studySession.flashcardIds.length) return null
   }
   return { decks, flashcards, settings, studySession }
 }

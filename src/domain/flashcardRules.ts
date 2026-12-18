@@ -17,6 +17,10 @@ export function getDeckCounts(cards: Flashcard[], deckId: string, now: number) {
   const deckCards = cards.filter(card => card.deckId === deckId)
   return {
     total: deckCards.length,
-    due: deckCards.filter(card => card.nextReviewAtMs <= now).length,
+    due: deckCards.filter(card => isDue(card, now)).length,
   }
+}
+
+export function isDue(card: Flashcard, now: number) {
+  return card.nextReviewAtMs <= now
 }
