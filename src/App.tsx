@@ -8,8 +8,8 @@ import { DeckProvider } from './state/DeckProvider'
 import { useDecks } from './state/DeckContext'
 
 function SiteHeader() {
-  const studying = useMatch('/study')
   const { state } = useDecks()
+  const studying = useMatch('/study') && state.studySession
   return (
     <header className="site-header">
       <div className="header-content">
