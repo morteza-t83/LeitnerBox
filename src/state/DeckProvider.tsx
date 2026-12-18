@@ -2,8 +2,8 @@ import { useEffect, useReducer, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { AppState, DeckAction } from './deckReducer'
 import { DeckContext } from './DeckContext'
-import { commitChange } from './commitChange'
-import { getRecordedSession, loadState, storageKey } from '../storage/storage'
+import { commitChange, readCurrentState } from './commitChange'
+import { loadState, storageKey } from '../storage/storage'
 import type { StateStorage } from '../storage/storage'
 
 const browserStorage: StateStorage = {
@@ -31,7 +31,7 @@ export function DeckProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     function sync(event: StorageEvent) {
       if (event.storageArea !== window.localStorage || (event.key !== storageKey && event.key !== null)) return
-      const saved = loadState(browserStorage)
+      const saved = readCurrentState(browserStorage, latest.current)
       latest.current = saved.state
       publish(saved.state)
       setLoadError(saved.error)
@@ -43,13 +43,9 @@ export function DeckProvider({ children }: { children: ReactNode }) {
 
   function persist(action: DeckAction, onFinish?: (results: NonNullable<AppState['studyResults']>) => void) {
     try {
-      const saved = loadState(browserStorage)
+      const saved = readCurrentState(browserStorage, latest.current)
       if (saved.error && !loadError) throw new Error(saved.error)
-      const previous = latest.current
-      const sameSession = previous.studySession &&
-        JSON.stringify(getRecordedSession(previous.studySession)) === JSON.stringify(saved.state.studySession)
-      const current = sameSession ? { ...saved.state, studySession: previous.studySession, undoFloor: previous.undoFloor } : saved.state
-      const { studyResults, ...next } = commitChange(browserStorage, current, action)
+      const { studyResults, ...next } = commitChange(browserStorage, saved.state, action)
       latest.current = next
       publish(next)
       if (studyResults) onFinish?.(studyResults)

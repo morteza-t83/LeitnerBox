@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useState } from 'react'
 import { Link } from 'react-router'
 import type { Flashcard } from '../domain/Flashcard'
 import type { StudySession } from '../domain/StudySession'
-import { getAnsweredCount, getCardDeadline, getCurrentCardId, getSecondsRemaining, getStudyCounts, hasExpired, timedCardSeconds, timedWarningSeconds } from '../domain/studyRules'
+import { canRedoAnswer, canUndoAnswer, getAnsweredCount, getCardDeadline, getCurrentCardId, getSecondsRemaining, getStudyCounts, hasExpired, timedCardSeconds, timedWarningSeconds } from '../domain/studyRules'
 import type { getStudyResults, RegularOutcome } from '../domain/studyRules'
 import { useDecks } from '../state/DeckContext'
 import { StudyResults } from './StudyResults'
@@ -97,10 +97,10 @@ function StudyCard({ session, card, onFinish }: {
         </> : <button onClick={() => setRevealed(true)}>Reveal answer</button>}
       </div>
       <div className="study-controls">
-        <button className="secondary" disabled={session.mode !== 'regular' || answered <= (state.undoFloor ?? 0)} onClick={() => {
+        <button className="secondary" disabled={!canUndoAnswer(session, state.undoFloor)} onClick={() => {
           setError(dispatch({ type: 'undo-answer', sessionId: session.id, flashcardId: card.id }))
         }}>Undo answer</button>
-        <button className="secondary" disabled={session.mode !== 'regular' || session.undoNumber === 0} onClick={() => {
+        <button className="secondary" disabled={!canRedoAnswer(session)} onClick={() => {
           setError(dispatch({ type: 'redo-answer', sessionId: session.id, flashcardId: card.id }))
         }}>Redo answer</button>
       </div>

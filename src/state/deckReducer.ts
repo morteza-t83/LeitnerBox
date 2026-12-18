@@ -8,7 +8,7 @@ import type { StudyAnswer } from '../domain/StudyAnswer'
 import type { Settings } from '../domain/Settings'
 import { isCardText, isValidFlashcardId } from '../domain/flashcardRules'
 import { isValidDeckId, isValidDeckName } from '../domain/deckRules'
-import { getAnsweredCount, getCurrentCardId, getDueCards, getStudyResults, hasExpired } from '../domain/studyRules'
+import { canRedoAnswer, canUndoAnswer, getAnsweredCount, getCurrentCardId, getDueCards, getStudyResults, hasExpired } from '../domain/studyRules'
 import type { RegularOutcome } from '../domain/studyRules'
 import { scheduleReview } from '../domain/leitnerRules'
 import { createClozeCards, editClozeCards, getCloze } from '../domain/clozeRules'
@@ -189,7 +189,7 @@ function changeAnswer(state: AppState, action: Extract<DeckAction, { type: 'undo
       || getCurrentCardId(session) !== action.flashcardId) throw new Error('Answer history is unavailable.')
   const undo = action.type === 'undo-answer'
   const answered = getAnsweredCount(session)
-  if (undo ? answered <= (state.undoFloor ?? 0) : session.undoNumber === 0) {
+  if (undo ? !canUndoAnswer(session, state.undoFloor) : !canRedoAnswer(session)) {
     throw new Error('There is no answer to undo or redo.')
   }
   const answer = session.answerHistory[undo ? answered - 1 : answered]

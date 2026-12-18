@@ -5,7 +5,7 @@ import { getDeckCounts } from '../domain/flashcardRules'
 import { getCurrentCardId, getStudyCounts } from '../domain/studyRules'
 import { initialState } from '../state/deckReducer'
 import { loadState, storageKey } from './storage'
-import { commitChange } from '../state/commitChange'
+import { commitChange, readCurrentState } from '../state/commitChange'
 
 function memoryStorage() {
   let value: string | null = null
@@ -308,6 +308,13 @@ test('reload preserves applied grades but clears undo and redo availability', ()
   expect(() => commitChange(storage, loadState(storage).state, undo)).toThrow()
   const second = commitChange(storage, graded, { ...grade, flashcardId: 'two' })
   const undone = commitChange(storage, second, { ...undo, flashcardId: 'three' })
+  commitChange(storage, loadState(storage).state, { type: 'set-test-mode', testMode: true })
+  const synchronized = readCurrentState(storage, undone).state
+  expect(synchronized.settings.testMode).toBe(true)
+  expect(synchronized.studySession?.undoNumber).toBe(1)
+  const reapplied = commitChange(storage, synchronized, { ...undo, type: 'redo-answer' })
+  expect(reapplied.flashcards).toEqual(second.flashcards)
+  commitChange(storage, reapplied, { ...undo, flashcardId: 'three' })
   const reloaded = loadState(storage).state
   expect(reloaded.flashcards).toEqual(graded.flashcards)
   expect(reloaded.studySession?.answerHistory).toHaveLength(1)
