@@ -121,3 +121,25 @@ test('changing only surrounding text does not swap repeated blank identities', (
     { id: second.id, nextReviewAtMs: 172803000 },
   ])
 })
+
+test.each([
+  {
+    previousSource: 'The [[Earth]] orbits the [[Sun]].',
+    nextSource: 'The [[Moon]] orbits the [[Earth]] and [[Mars]].',
+    expectedAnswers: ['Moon', 'Earth', 'Mars'],
+  },
+  {
+    previousSource: 'The [[Moon]] orbits the [[Earth]] and [[Mars]].',
+    nextSource: 'The [[Earth]] orbits the [[Sun]].',
+    expectedAnswers: ['Earth', 'Sun'],
+  },
+])('replaces changed locations even when the blank count changes and an answer is reused: $nextSource', ({ previousSource, nextSource, expectedAnswers }) => {
+  const created = deckReducer(state, { ...add, sourceText: previousSource })
+  const started = deckReducer(created, { type: 'start-study', id: 'study', deckId: 'deck', now: 1000 })
+  const finished = created.flashcards.reduce((current, card, index) => deckReducer(current, {
+    type: 'record-answer', sessionId: 'study', flashcardId: card.id, outcome: 'correct', now: 2000 + index * 1000,
+  }), started)
+  const edited = deckReducer(finished, { type: 'edit-cloze', id: 'cloze', deckId: 'deck', sourceText: nextSource, now: 5000 })
+  expect(edited.flashcards).toMatchObject(expectedAnswers.map(answer => ({ answer, boxNumber: 1, nextReviewAtMs: 5000 })))
+  expect(edited.flashcards.every(card => created.flashcards.every(previous => previous.id !== card.id))).toBe(true)
+})

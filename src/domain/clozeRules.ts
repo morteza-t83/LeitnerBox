@@ -65,31 +65,31 @@ export function editClozeCards(cloze: Cloze, deckId: string, now: number,
       used.add(index)
     })
   }
-  // Equal-sized edits can replace answers in place. If blanks were inserted or
-  // removed, a neighboring text fragment can belong to a different occurrence.
-  newBlanks.forEach((blank, index) => {
-    if (matches.has(index)) return
-    const oldIndex = oldBlanks.findIndex((previous, candidate) => !used.has(candidate)
-      && previous.before === blank.before && previous.after === blank.after
-      && (sameBlankCount || previous.answer === blank.answer))
-    if (oldIndex < 0) return
-    matches.set(index, oldIndex)
-    used.add(oldIndex)
-  })
+  function matchRemaining(isMatch: (previous: typeof oldBlanks[number], blank: typeof newBlanks[number]) => boolean) {
+    newBlanks.forEach((blank, index) => {
+      if (matches.has(index)) return
+      const oldIndex = oldBlanks.findIndex((previous, candidate) => !used.has(candidate) && isMatch(previous, blank))
+      if (oldIndex < 0) return
+      matches.set(index, oldIndex)
+      used.add(oldIndex)
+    })
+  }
 
   if (!sameBlankCount) {
-    // Insertions and deletions can shift locations. Prefer matching answers with shared context.
-    for (const contextMatches of [1, 0]) {
-      newBlanks.forEach((blank, index) => {
-        if (matches.has(index)) return
-        const oldIndex = oldBlanks.findIndex((previous, candidate) => !used.has(candidate)
-          && previous.answer === blank.answer
-          && Number(previous.before === blank.before) + Number(previous.after === blank.after) >= contextMatches)
-        if (oldIndex < 0) return
-        matches.set(index, oldIndex)
-        used.add(oldIndex)
-      })
-    }
+    // An inserted or removed blank may shift neighboring unchanged answers.
+    matchRemaining((previous, blank) => previous.answer === blank.answer
+      && previous.before === blank.before && previous.after === blank.after)
+    matchRemaining((previous, blank) => previous.answer === blank.answer
+      && (previous.before === blank.before || previous.after === blank.after))
+  }
+
+  // A location with both surrounding fragments intact can contain a replacement
+  // answer, even when other blanks were inserted or removed elsewhere.
+  matchRemaining((previous, blank) => previous.before === blank.before && previous.after === blank.after)
+
+  if (!sameBlankCount) {
+    // Preserve unclaimed answers when edits also changed their surrounding text.
+    matchRemaining((previous, blank) => previous.answer === blank.answer)
   }
   const allocatedIds = new Set(existingIds)
   let nextIndex = 0
