@@ -12,11 +12,11 @@ export function ExamPage() {
   const { state } = useDecks()
   const deck = state.decks.find(item => item.id === deckId)
 
-  if (!deck) return <section><h1>Deck not found</h1><Link to="/decks">Back to decks</Link></section>
+  if (!deck) return <section><h1>Deck not found</h1><Link className="action-link secondary" to="/decks">Back to decks</Link></section>
 
   return (
     <section>
-      <Link to={`/decks/${deck.id}/cards`}>Back to deck</Link>
+      <Link className="action-link secondary" to={`/decks/${deck.id}/cards`}>Back to deck</Link>
       <ExamForm key={deck.id} deck={deck} cards={getExamCards(state.flashcards, deck.id)} />
     </section>
   )

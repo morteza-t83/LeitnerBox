@@ -14,7 +14,7 @@ export function StudyStart({ deckId }: { deckId: string }) {
     <div className="study-start" hidden={!state.studySession && earliest === null}>
       {state.studySession && <p>
         {state.studySession.deckId !== deckId && 'You have an unfinished study session in another deck. '}
-        <Link to="/study">Resume study</Link>
+        <Link className="action-link" to="/study">Resume study</Link>
       </p>}
       {earliest !== null && !hasDue && <p className="empty">Next review {new Date(earliest).toLocaleString()}</p>}
       {!state.studySession && hasDue && <div className="actions">

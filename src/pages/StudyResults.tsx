@@ -16,7 +16,7 @@ export function StudyResults({ results }: { results: ReturnType<typeof getStudyR
         <div><dt>Cards whose box changed</dt><dd>{results.boxesChanged}</dd></div>
         {results.timeouts !== undefined && <div><dt>Timed out</dt><dd>{results.timeouts}</dd></div>}
       </dl>
-      <Link to="/decks">Back to decks</Link>
+      <Link className="action-link secondary" to="/decks">Back to decks</Link>
     </section>
   )
 }
