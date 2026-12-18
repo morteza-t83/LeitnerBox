@@ -1,5 +1,7 @@
 import type { Deck } from '../domain/Deck'
 import type { Flashcard } from '../domain/Flashcard'
+import type { StudySession } from '../domain/StudySession'
+import type { StudyAnswer } from '../domain/StudyAnswer'
 import { isBoxNumber, isCardText, isValidFlashcardId } from '../domain/flashcardRules'
 import { isValidDeckId, isValidDeckName } from '../domain/deckRules'
 import type { AppState } from '../state/deckReducer'
@@ -21,8 +23,34 @@ function isFlashcard(value: unknown): value is Flashcard {
     && 'question' in value && isCardText(value.question)
     && 'answer' in value && isCardText(value.answer)
     && 'boxNumber' in value && isBoxNumber(value.boxNumber)
-    && 'nextReviewAtMs' in value && typeof value.nextReviewAtMs === 'number'
-    && Number.isFinite(value.nextReviewAtMs)
+    && 'nextReviewAtMs' in value && isFiniteNumber(value.nextReviewAtMs)
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value)
+}
+
+function isStudyAnswer(value: unknown): value is StudyAnswer {
+  return typeof value === 'object' && value !== null
+    && 'flashcardId' in value && isValidFlashcardId(value.flashcardId)
+    && 'outcome' in value && (value.outcome === 'correct' || value.outcome === 'incorrect' || value.outcome === 'timeout')
+    && 'nextBox' in value && isBoxNumber(value.nextBox)
+    && 'previousBox' in value && isBoxNumber(value.previousBox)
+    && 'previousNextReviewAtMs' in value && isFiniteNumber(value.previousNextReviewAtMs)
+    && 'nextReviewAtMs' in value && isFiniteNumber(value.nextReviewAtMs)
+}
+
+function isStudySession(value: unknown): value is StudySession {
+  return typeof value === 'object' && value !== null
+    && 'id' in value && typeof value.id === 'string' && value.id.trim().length > 0
+    && 'deckId' in value && isValidDeckId(value.deckId)
+    && 'mode' in value && (value.mode === 'regular' || value.mode === 'timed')
+    && 'flashcardIds' in value && Array.isArray(value.flashcardIds) && value.flashcardIds.every(isValidFlashcardId)
+    && 'answerHistory' in value && Array.isArray(value.answerHistory) && value.answerHistory.every(isStudyAnswer)
+    && 'undoNumber' in value && isFiniteNumber(value.undoNumber)
+    && Number.isInteger(value.undoNumber) && value.undoNumber >= 0
+    && 'elapsedMs' in value && isFiniteNumber(value.elapsedMs) && value.elapsedMs >= 0
+    && 'lastStartedAtMs' in value && isFiniteNumber(value.lastStartedAtMs)
 }
 
 function parseAppState(value: unknown): AppState | null {
@@ -31,12 +59,21 @@ function parseAppState(value: unknown): AppState | null {
   const decks: Deck[] = value.decks
   const deckIds = new Set(decks.map(deck => deck.id))
   if (deckIds.size !== decks.length || new Set(decks.map(deck => deck.name)).size !== decks.length) return null
-  if (!('flashcards' in value)) return { decks, flashcards: [] }
-  if (!Array.isArray(value.flashcards) || !value.flashcards.every(isFlashcard)) return null
-  const flashcards: Flashcard[] = value.flashcards
+  const savedCards = 'flashcards' in value ? value.flashcards : []
+  if (!Array.isArray(savedCards) || !savedCards.every(isFlashcard)) return null
+  const flashcards: Flashcard[] = savedCards
   if (new Set(flashcards.map(card => card.id)).size !== flashcards.length
       || flashcards.some(card => !deckIds.has(card.deckId))) return null
-  return { decks, flashcards }
+  if (!('studySession' in value)) return { decks, flashcards }
+  const studySession = value.studySession
+  if (studySession !== null && (!isStudySession(studySession) || !deckIds.has(studySession.deckId))) return null
+  if (studySession) {
+    const sessionCardIds = new Set(studySession.flashcardIds)
+    if (sessionCardIds.size !== studySession.flashcardIds.length
+        || flashcards.some(card => sessionCardIds.has(card.id) && card.deckId !== studySession.deckId)
+        || studySession.answerHistory.some(answer => !sessionCardIds.has(answer.flashcardId))) return null
+  }
+  return { decks, flashcards, studySession }
 }
 
 export function loadState(storage: StateStorage): { state: AppState; error: string | null } {
