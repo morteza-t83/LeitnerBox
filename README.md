@@ -4,6 +4,8 @@ Leitner Box is a client-side flashcard project that uses React, TypeScript, and 
 
 On the Settings page, enable Test mode to use review intervals of 1, 2, 4, 8, and 16 minutes instead of days for future answers. The setting is saved in the browser, and toggling it preserves existing review times.
 
+On a deck page, choose Add cloze flashcards and enter a sentence such as `The [[Earth]] orbits the [[Sun]].`. Each bracketed blank creates a separate, immediately due Box 1 card. During study, each question hides just its own blank, and revealing its answer shows the missing text. Edit as regular flashcard converts an individual generated card to a regular card while retaining its review schedule.
+
 Choose Start study on a deck page to review its currently due cards, oldest first. Reveal each answer before grading it. Progress and review scheduling are saved together after each grade. Reload the study page or choose Resume study to continue an unfinished session. Use End session to leave the remaining cards unchanged. After the last answer or an early exit, the results screen shows correct and incorrect counts, success percentage for answered cards, elapsed time since the session started, and how many cards changed boxes.
 
 Enable Timed mode before starting a session to give each card a 15-second deadline. The countdown continues while the browser tab is inactive, warns during the final five seconds, and records an incorrect answer automatically when time expires. Reloading resumes the timed session with a fresh countdown for the current card. Timed results also show the number of timeouts.
