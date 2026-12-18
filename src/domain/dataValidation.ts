@@ -2,6 +2,7 @@ import type { Deck } from './Deck'
 import type { Flashcard } from './Flashcard'
 import { isBoxNumber, isCardText, isValidFlashcardId } from './flashcardRules'
 import { isValidDeckId, isValidDeckName } from './deckRules'
+import { hasValidClozeMetadata } from './clozeRules'
 
 export function isDeck(value: unknown): value is Deck {
   return typeof value === 'object' && value !== null
@@ -17,6 +18,7 @@ export function isFlashcard(value: unknown): value is Flashcard {
     && 'answer' in value && isCardText(value.answer)
     && 'boxNumber' in value && isBoxNumber(value.boxNumber)
     && 'nextReviewAtMs' in value && isFiniteNumber(value.nextReviewAtMs) && Math.abs(value.nextReviewAtMs) <= 8.64e15
+    && hasValidClozeMetadata(value)
 }
 
 export function isFiniteNumber(value: unknown): value is number {

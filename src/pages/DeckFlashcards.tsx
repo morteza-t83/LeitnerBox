@@ -56,7 +56,7 @@ export function DeckFlashcards({ deckId }: { deckId: string }) {
               <p><strong>Answer</strong> {card.answer}</p>
               <p className="due">Box {card.boxNumber}</p>
               <div className="actions">
-                <button className="secondary" disabled={Boolean(adding || selected)} onClick={() => { setError(null); setEditing(card.id) }}>Edit flashcard</button>
+                <button className="secondary" disabled={Boolean(adding || selected)} onClick={() => { setError(null); setEditing(card.id) }}>{'cloze' in card ? 'Edit as regular flashcard' : 'Edit flashcard'}</button>
                 <button className="secondary" disabled={Boolean(adding || selected)} onClick={() => {
                   setError(dispatch({ type: 'remove-card', id: card.id }))
                 }}>Remove flashcard</button>

@@ -121,7 +121,11 @@ function updateFlashcards(
   }
   if (action.type === 'edit-card') {
     if (!existing) throw new Error('Flashcard not found.')
-    return state.flashcards.map(card => card.id === action.id ? { ...card, question, answer } : card)
+    const updated: Flashcard = {
+      id: existing.id, deckId: existing.deckId, question, answer,
+      boxNumber: existing.boxNumber, nextReviewAtMs: existing.nextReviewAtMs,
+    }
+    return state.flashcards.map(card => card.id === action.id ? updated : card)
   }
 
   if (!state.decks.some(deck => deck.id === action.deckId)) throw new Error('Deck not found.')
