@@ -1,3 +1,5 @@
+import type {BoxNumber} from "./BoxNumber";
+
 export interface Flashcard{
     id: string;
     question: string;
@@ -6,6 +8,4 @@ export interface Flashcard{
     boxNumber: BoxNumber;
     nextReviewAtMs: number;
 }
-
-export type BoxNumber = 1 | 2 | 3 | 4 | 5;
 

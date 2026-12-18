@@ -1,4 +1,4 @@
-import type {BoxNumber} from "./Flashcard";
+import type {StudyAnswer} from "./StudyAnswer";
 
 export type StudySession = RegularStudySession | TimedStudySession;
 
@@ -17,14 +17,5 @@ interface TimedStudySession extends BaseStudySession {
 
 interface RegularStudySession extends BaseStudySession {
     mode: "regular"
-}
-
-interface StudyAnswer {
-    flashcardId: string;
-    outcome: "correct" | "incorrect" | "timeout";
-    nextBox: BoxNumber;
-    previousBox: BoxNumber;
-    previousNextReviewAtMs: number;
-    nextReviewAtMs: number;
 }
 
