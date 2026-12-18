@@ -4,6 +4,7 @@ import { DeckListPage } from './pages/DeckListPage'
 import { DeckPage } from './pages/DeckPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { StudyPage } from './pages/StudyPage'
+import { ExamPage } from './pages/ExamPage'
 import { DeckProvider } from './state/DeckProvider'
 import { useDecks } from './state/DeckContext'
 
@@ -34,6 +35,7 @@ export function App() {
           <Route path="/" element={<Navigate to="/decks" replace />} />
           <Route path="/decks" element={<DeckListPage />} />
           <Route path="/decks/:deckId/cards" element={<DeckPage />} />
+          <Route path="/decks/:deckId/exam" element={<ExamPage />} />
           <Route path="/study" element={<StudyPage />} />
           <Route path="/flashcards" element={<AllFlashcardsPage />} />
           <Route path="/settings" element={<SettingsPage />} />

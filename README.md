@@ -12,6 +12,8 @@ Enable Timed mode before starting a session to give each card a 15-second deadli
 
 During regular study, use Undo answer to return to the last answered card and restore its previous review schedule. Redo answer reapplies the original grade. Grading a card after undoing clears redo history. Reloading or ending the session clears undo and redo availability, while saved progress is retained. The controls are disabled in timed study.
 
+Choose Start written exam on a nonempty deck page to answer all of its flashcards in writing, including cards that are not due. Submit the exam to see the correct and incorrect totals and compare your answers with the expected answers. Grading ignores leading and trailing whitespace. Written exams leave study progress and flashcard review schedules unchanged.
+
 Open All Flashcards to search questions and answers across decks as you type. Combine your search with the All, Due, or Not Due review-status filter. Results show each card's deck and review status.
 
 On Settings, choose Export decks and flashcards (JSON) to download `leitner-box.json`. The file contains `decks` and `flashcards` arrays with their IDs, deck relationships, box numbers, and next review times.
