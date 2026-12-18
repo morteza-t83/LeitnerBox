@@ -14,6 +14,7 @@ export function StudyResults({ results }: { results: ReturnType<typeof getStudyR
         <div><dt>Success percentage</dt><dd>{Number(results.successPercentage.toFixed(1))}%</dd></div>
         <div><dt>Duration</dt><dd>{minutes}m {seconds % 60}s</dd></div>
         <div><dt>Cards whose box changed</dt><dd>{results.boxesChanged}</dd></div>
+        {results.timeouts !== undefined && <div><dt>Timed out</dt><dd>{results.timeouts}</dd></div>}
       </dl>
       <Link to="/decks">Back to decks</Link>
     </section>

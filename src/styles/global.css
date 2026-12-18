@@ -97,6 +97,8 @@ button:disabled { opacity: 0.6; cursor: default; }
 .study-start { margin-block: var(--space-2); }
 .study-page { display: grid; gap: var(--space-2); }
 .study-progress { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.study-timer { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.study-timer.warning { color: var(--color-error); }
 .study-card {
   background: var(--color-surface);
   border: 1px solid var(--color-border);

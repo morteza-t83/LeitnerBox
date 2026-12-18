@@ -4,6 +4,20 @@ import type { StudyAnswer } from './StudyAnswer'
 import { isDue } from './flashcardRules'
 
 export type RegularOutcome = Exclude<StudyAnswer['outcome'], 'timeout'>
+export const timedCardSeconds = 15
+export const timedWarningSeconds = 5
+
+export function getCardDeadline(now: number) {
+  return now + timedCardSeconds * 1000
+}
+
+export function hasExpired(deadline: number, now: number) {
+  return now >= deadline
+}
+
+export function getSecondsRemaining(deadline: number, now: number) {
+  return Math.max(0, Math.ceil((deadline - now) / 1000))
+}
 
 export function getDueCards(cards: Flashcard[], deckId: string, now: number) {
   return cards.filter(card => card.deckId === deckId && isDue(card, now))
@@ -32,12 +46,15 @@ export function getStudyCounts(session: StudySession) {
 export function getStudyResults(session: StudySession, now: number) {
   const { correct, incorrect } = getStudyCounts(session)
   const answered = getAnsweredCount(session)
+  const recorded = session.answerHistory.slice(0, answered)
   return {
     correct,
     incorrect,
     successPercentage: answered === 0 ? 0 : correct / answered * 100,
     durationMs: session.elapsedMs + Math.max(0, now - session.lastStartedAtMs),
-    boxesChanged: session.answerHistory.slice(0, answered)
-      .filter(answer => answer.previousBox !== answer.nextBox).length,
+    boxesChanged: recorded.filter(answer => answer.previousBox !== answer.nextBox).length,
+    ...(session.mode === 'timed' ? {
+      timeouts: recorded.filter(answer => answer.outcome === 'timeout').length,
+    } : {}),
   }
 }
