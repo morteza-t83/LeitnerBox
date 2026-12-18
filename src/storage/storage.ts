@@ -1,4 +1,4 @@
-import { getDeckDataError, isDeck, isFlashcard, isFiniteNumber } from '../domain/dataValidation'
+import { getDeckDataError, isDeck, isFlashcard, isFiniteNumber, isReviewTime } from '../domain/dataValidation'
 import type { Deck } from '../domain/Deck'
 import type { Flashcard } from '../domain/Flashcard'
 import type { StudySession } from '../domain/StudySession'
@@ -7,6 +7,7 @@ import type { Settings } from '../domain/Settings'
 import { isBoxNumber, isValidFlashcardId } from '../domain/flashcardRules'
 import { isValidDeckId } from '../domain/deckRules'
 import { getAnsweredCount } from '../domain/studyRules'
+import { getNextBox } from '../domain/leitnerRules'
 import type { AppState } from '../state/deckReducer'
 import { initialState } from '../state/deckReducer'
 
@@ -28,8 +29,9 @@ function isStudyAnswer(value: unknown): value is StudyAnswer {
     && 'outcome' in value && (value.outcome === 'correct' || value.outcome === 'incorrect' || value.outcome === 'timeout')
     && 'nextBox' in value && isBoxNumber(value.nextBox)
     && 'previousBox' in value && isBoxNumber(value.previousBox)
-    && 'previousNextReviewAtMs' in value && isFiniteNumber(value.previousNextReviewAtMs)
-    && 'nextReviewAtMs' in value && isFiniteNumber(value.nextReviewAtMs)
+    && value.nextBox === getNextBox(value.previousBox, value.outcome)
+    && 'previousNextReviewAtMs' in value && isReviewTime(value.previousNextReviewAtMs)
+    && 'nextReviewAtMs' in value && isReviewTime(value.nextReviewAtMs)
 }
 
 function isStudySession(value: unknown): value is StudySession {
@@ -43,6 +45,18 @@ function isStudySession(value: unknown): value is StudySession {
     && Number.isInteger(value.undoNumber) && value.undoNumber >= 0
     && 'elapsedMs' in value && isFiniteNumber(value.elapsedMs) && value.elapsedMs >= 0
     && 'lastStartedAtMs' in value && isFiniteNumber(value.lastStartedAtMs)
+}
+
+function hasConsistentHistory(session: StudySession, flashcards: Flashcard[]): boolean {
+  const answered = getAnsweredCount(session)
+  return session.answerHistory.every((answer, index) => {
+    if (answer.flashcardId !== session.flashcardIds[index]
+        || (session.mode === 'regular' && answer.outcome === 'timeout')) return false
+    const card = flashcards.find(card => card.id === answer.flashcardId)
+    const applied = index < answered
+    return card?.boxNumber === (applied ? answer.nextBox : answer.previousBox)
+      && card.nextReviewAtMs === (applied ? answer.nextReviewAtMs : answer.previousNextReviewAtMs)
+  })
 }
 
 function parseAppState(value: unknown): AppState | null {
@@ -64,9 +78,10 @@ function parseAppState(value: unknown): AppState | null {
     const sessionCardIds = new Set(studySession.flashcardIds)
     if (sessionCardIds.size !== studySession.flashcardIds.length
         || studySession.flashcardIds.some(id => !flashcards.some(card => card.id === id && card.deckId === studySession.deckId))
-        || studySession.answerHistory.some((answer, index) => answer.flashcardId !== studySession.flashcardIds[index])
         || studySession.undoNumber > studySession.answerHistory.length
-        || getAnsweredCount(studySession) >= studySession.flashcardIds.length) return null
+        || (studySession.mode === 'timed' && studySession.undoNumber !== 0)
+        || getAnsweredCount(studySession) >= studySession.flashcardIds.length
+        || !hasConsistentHistory(studySession, flashcards)) return null
   }
   const recorded = getRecordedSession(studySession)
   const answered = recorded?.answerHistory.length ?? 0
