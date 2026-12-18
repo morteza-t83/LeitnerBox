@@ -8,7 +8,7 @@ import type { StateStorage } from '../storage/storage'
 
 interface DeckContextValue {
   state: AppState
-  dispatch: (action: DeckAction) => void
+  dispatch: (action: DeckAction) => string | null
 }
 
 const DeckContext = createContext<DeckContextValue | null>(null)
@@ -25,9 +25,14 @@ export function DeckProvider({ children }: { children: ReactNode }) {
   const latest = useRef(loaded.state)
 
   function persist(action: DeckAction) {
-    latest.current = commitChange(browserStorage, latest.current, action)
-    dispatch(action)
-    setLoadError(null)
+    try {
+      latest.current = commitChange(browserStorage, latest.current, action)
+      dispatch(action)
+      setLoadError(null)
+      return null
+    } catch (reason) {
+      return reason instanceof Error ? reason.message : 'Could not save your deck.'
+    }
   }
 
   return (

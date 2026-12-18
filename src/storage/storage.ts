@@ -1,4 +1,5 @@
 import type { Deck } from '../domain/Deck'
+import { isValidDeckId, isValidDeckName } from '../domain/deckRules'
 import type { AppState } from '../state/deckReducer'
 import { initialState } from '../state/deckReducer'
 
@@ -7,9 +8,8 @@ export type StateStorage = Pick<Storage, 'getItem' | 'setItem'>
 
 function isDeck(value: unknown): value is Deck {
   return typeof value === 'object' && value !== null
-    && 'id' in value && typeof value.id === 'string' && value.id.trim() !== ''
-    && 'name' in value && typeof value.name === 'string' && value.name.trim() !== ''
-    && value.name === value.name.trim()
+    && 'id' in value && isValidDeckId(value.id)
+    && 'name' in value && isValidDeckName(value.name)
 }
 
 function isAppState(value: unknown): value is AppState {

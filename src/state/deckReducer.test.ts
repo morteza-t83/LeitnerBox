@@ -19,3 +19,7 @@ test('renames only the selected deck and allows its current name', () => {
   expect(renamed.decks).toEqual([{ id: 'one', name: 'French' }, { id: 'two', name: 'Spanish' }])
   expect(deckReducer(renamed, { type: 'rename', id: 'two', name: 'Spanish' })).toEqual(renamed)
 })
+
+test.each(['', ' ', '.', '..', '\ud800'])('rejects deck identities that are unsafe in a URL (%j)', id => {
+  expect(() => deckReducer(initialState, { type: 'create', id, name: 'French' })).toThrow()
+})

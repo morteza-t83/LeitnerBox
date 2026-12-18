@@ -37,3 +37,10 @@ test('a failed save leaves the previous deck name available when reloaded', () =
   expect(() => commitChange(unavailable, created, { type: 'rename', id: 'one', name: 'Spanish' })).toThrow('Please try again')
   expect(loadState(storage).state.decks[0].name).toBe('French')
 })
+
+test.each(['.', '..', '\ud800'])('recovers from a saved deck with an unsafe URL identity (%j)', id => {
+  const storage = memoryStorage()
+  storage.setItem(storageKey, JSON.stringify({ decks: [{ id, name: 'French' }] }))
+  expect(loadState(storage).state).toEqual(initialState)
+  expect(loadState(storage).error).toBeTruthy()
+})

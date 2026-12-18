@@ -6,18 +6,23 @@ import { useDecks } from '../state/DeckContext'
 export function DeckListPage() {
   const { state, dispatch } = useDecks()
   const [creating, setCreating] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   return (
     <section>
       <div className="heading">
         <h1>Decks</h1>
-        {!creating && <button onClick={() => setCreating(true)}>New deck</button>}
+        {!creating && <button onClick={() => {
+          setError(null)
+          setCreating(true)
+        }}>New deck</button>}
       </div>
       {creating && (
-        <DeckForm initialName="" submitLabel="Create deck" onCancel={() => setCreating(false)}
+        <DeckForm initialName="" submitLabel="Create deck" error={error} onCancel={() => setCreating(false)}
           onSubmit={name => {
-            dispatch({ type: 'create', id: crypto.randomUUID(), name })
-            setCreating(false)
+            const problem = dispatch({ type: 'create', id: crypto.randomUUID(), name })
+            setError(problem)
+            if (!problem) setCreating(false)
           }}
         />
       )}

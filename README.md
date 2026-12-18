@@ -24,4 +24,3 @@ Open the local URL printed by Vite.
 | `pnpm preview` | Serve the production bundle locally after a build. |
 
 See the [requirements](PRD.md), [architecture](docs/architecture.md), and [approved dependencies](docs/dependencies.md).
-

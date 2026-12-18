@@ -4,21 +4,17 @@ import type { FormEvent } from 'react'
 interface DeckFormProps {
   initialName: string
   submitLabel: string
+  error: string | null
   onSubmit: (name: string) => void
   onCancel: () => void
 }
 
-export function DeckForm({ initialName, submitLabel, onSubmit, onCancel }: DeckFormProps) {
+export function DeckForm({ initialName, submitLabel, error, onSubmit, onCancel }: DeckFormProps) {
   const [name, setName] = useState(initialName)
-  const [error, setError] = useState('')
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    try {
-      onSubmit(name)
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not save your deck.')
-    }
+    onSubmit(name)
   }
 
   return (
