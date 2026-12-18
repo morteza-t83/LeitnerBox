@@ -19,12 +19,12 @@ export function StudyPage() {
   if (!session) return (
     <section>
       <h1>No unfinished study session</h1>
-      <Link to="/decks">Back to decks</Link>
+      <Link className="action-link secondary" to="/decks">Back to decks</Link>
     </section>
   )
   const deck = state.decks.find(deck => deck.id === session.deckId)
   const card = state.flashcards.find(card => card.id === getCurrentCardId(session))
-  if (!deck || !card) return <p role="alert">Could not restore the current study card. <Link to="/decks">Back to decks</Link></p>
+  if (!deck || !card) return <p role="alert">Could not restore the current study card. <Link className="action-link secondary" to="/decks">Back to decks</Link></p>
   return (
     <section className="study-page">
       <h1>Study {deck.name}</h1>

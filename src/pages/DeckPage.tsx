@@ -14,11 +14,11 @@ export function DeckPage() {
   const [error, setError] = useState<string | null>(null)
   const deck = state.decks.find(item => item.id === deckId)
 
-  if (!deck) return <section><h1>Deck not found</h1><Link to="/decks">Back to decks</Link></section>
+  if (!deck) return <section><h1>Deck not found</h1><Link className="action-link secondary" to="/decks">Back to decks</Link></section>
 
   return (
     <section>
-      <Link to="/decks">Back to decks</Link>
+      <Link className="action-link secondary" to="/decks">Back to decks</Link>
       <div className="heading">
         <h1>{deck.name}</h1>
         {!renaming && (
@@ -52,7 +52,7 @@ export function DeckPage() {
       <p className="due">{getDeckCounts(state.flashcards, deck.id, now).due} due for review</p>
       <StudyStart key={`study-${deck.id}`} deckId={deck.id} />
       {state.flashcards.some(card => card.deckId === deck.id) && (
-        <Link to={`/decks/${deck.id}/exam`}>Start written exam</Link>
+        <Link className="action-link secondary" to={`/decks/${deck.id}/exam`}>Start written exam</Link>
       )}
       <DeckFlashcards key={deck.id} deckId={deck.id} />
     </section>
