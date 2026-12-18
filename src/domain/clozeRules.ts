@@ -77,23 +77,15 @@ export function editClozeCards(cloze: Cloze, deckId: string, now: number,
     used.add(oldIndex)
   })
 
-  const remainingOld = oldBlanks.map((_, index) => index).filter(index => !used.has(index))
-  const remainingNew = newBlanks.map((_, index) => index).filter(index => !matches.has(index))
-  if (remainingOld.length === remainingNew.length) {
-    // With no evidence of an insertion or deletion, keep the remaining locations in order.
-    remainingNew.forEach((index, position) => matches.set(index, remainingOld[position]))
-  } else {
+  if (!sameBlankCount) {
     // Insertions and deletions can shift locations. Prefer matching answers with shared context.
     for (const contextMatches of [1, 0]) {
-      remainingNew.forEach(index => {
+      newBlanks.forEach((blank, index) => {
         if (matches.has(index)) return
-        const blank = newBlanks[index]
-        const oldIndex = remainingOld.find(candidate => {
-          const previous = oldBlanks[candidate]
-          return !used.has(candidate) && previous.answer === blank.answer
-            && Number(previous.before === blank.before) + Number(previous.after === blank.after) >= contextMatches
-        })
-        if (oldIndex === undefined) return
+        const oldIndex = oldBlanks.findIndex((previous, candidate) => !used.has(candidate)
+          && previous.answer === blank.answer
+          && Number(previous.before === blank.before) + Number(previous.after === blank.after) >= contextMatches)
+        if (oldIndex < 0) return
         matches.set(index, oldIndex)
         used.add(oldIndex)
       })
