@@ -2,6 +2,7 @@ import type { Deck } from '../domain/Deck'
 import type { Flashcard } from '../domain/Flashcard'
 import type { StudySession } from '../domain/StudySession'
 import type { StudyAnswer } from '../domain/StudyAnswer'
+import type { Settings } from '../domain/Settings'
 import { isBoxNumber, isCardText, isValidFlashcardId } from '../domain/flashcardRules'
 import { isValidDeckId, isValidDeckName } from '../domain/deckRules'
 import type { AppState } from '../state/deckReducer'
@@ -28,6 +29,11 @@ function isFlashcard(value: unknown): value is Flashcard {
 
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)
+}
+
+function isSettings(value: unknown): value is Settings {
+  return typeof value === 'object' && value !== null
+    && 'testMode' in value && typeof value.testMode === 'boolean'
 }
 
 function isStudyAnswer(value: unknown): value is StudyAnswer {
@@ -64,7 +70,9 @@ function parseAppState(value: unknown): AppState | null {
   const flashcards: Flashcard[] = savedCards
   if (new Set(flashcards.map(card => card.id)).size !== flashcards.length
       || flashcards.some(card => !deckIds.has(card.deckId))) return null
-  if (!('studySession' in value)) return { decks, flashcards }
+  const settings = 'settings' in value ? value.settings : initialState.settings
+  if (!isSettings(settings)) return null
+  if (!('studySession' in value)) return { decks, flashcards, settings }
   const studySession = value.studySession
   if (studySession !== null && (!isStudySession(studySession) || !deckIds.has(studySession.deckId))) return null
   if (studySession) {
@@ -73,7 +81,7 @@ function parseAppState(value: unknown): AppState | null {
         || flashcards.some(card => sessionCardIds.has(card.id) && card.deckId !== studySession.deckId)
         || studySession.answerHistory.some(answer => !sessionCardIds.has(answer.flashcardId))) return null
   }
-  return { decks, flashcards, studySession }
+  return { decks, flashcards, settings, studySession }
 }
 
 export function loadState(storage: StateStorage): { state: AppState; error: string | null } {

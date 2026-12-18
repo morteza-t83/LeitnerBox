@@ -7,14 +7,14 @@ test('creates a deck with its supplied unique identity and trimmed name', () => 
 })
 
 test.each(['', '  ', 'French'])('rejects invalid create and rename names (%j)', name => {
-  const state = { flashcards: [], decks: [{ id: 'one', name: 'French' }, { id: 'two', name: 'German' }] }
+  const state = { ...initialState, decks: [{ id: 'one', name: 'French' }, { id: 'two', name: 'German' }] }
   expect(() => deckReducer(state, { type: 'create', id: 'three', name })).toThrow()
   expect(() => deckReducer(state, { type: 'rename', id: 'two', name })).toThrow()
   expect(state.decks[1].name).toBe('German')
 })
 
 test('renames only the selected deck and allows its current name', () => {
-  const state = { flashcards: [], decks: [{ id: 'one', name: 'French' }, { id: 'two', name: 'German' }] }
+  const state = { ...initialState, decks: [{ id: 'one', name: 'French' }, { id: 'two', name: 'German' }] }
   const renamed = deckReducer(state, { type: 'rename', id: 'two', name: 'Spanish' })
   expect(renamed.decks).toEqual([{ id: 'one', name: 'French' }, { id: 'two', name: 'Spanish' }])
   expect(deckReducer(renamed, { type: 'rename', id: 'two', name: 'Spanish' })).toEqual(renamed)

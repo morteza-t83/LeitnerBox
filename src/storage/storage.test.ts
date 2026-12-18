@@ -12,6 +12,40 @@ function memoryStorage() {
   }
 }
 
+test('test mode persists across reloads while preserving existing review times', () => {
+  const storage = memoryStorage()
+  const flashcards = [
+    { id: 'one', deckId: 'deck', question: 'Q', answer: 'A', boxNumber: 1, nextReviewAtMs: 1000 },
+    { id: 'two', deckId: 'deck', question: 'Q2', answer: 'A2', boxNumber: 5, nextReviewAtMs: 900000 },
+  ]
+  storage.setItem(storageKey, JSON.stringify({ decks: [{ id: 'deck', name: 'French' }], flashcards }))
+  const original = loadState(storage).state
+  expect(original.settings).toEqual({ testMode: false })
+
+  const enabled = commitChange(storage, original, { type: 'set-test-mode', testMode: true })
+  expect(loadState(storage)).toEqual({ state: enabled, error: null })
+  expect(enabled.settings).toEqual({ testMode: true })
+  expect(enabled.flashcards).toEqual(flashcards)
+
+  const unavailable = { ...storage, setItem: () => { throw new Error('disk full') } }
+  expect(() => commitChange(unavailable, enabled, { type: 'set-test-mode', testMode: false })).toThrow('Please try again')
+  expect(loadState(storage).state).toEqual(enabled)
+
+  const disabled = commitChange(storage, loadState(storage).state, { type: 'set-test-mode', testMode: false })
+  expect(loadState(storage)).toEqual({ state: disabled, error: null })
+  expect(disabled.settings).toEqual({ testMode: false })
+  expect(disabled.flashcards).toEqual(flashcards)
+})
+
+test.each([null, {}, { testMode: 'true' }])('rejects invalid saved settings (%j)', settings => {
+  const storage = memoryStorage()
+  const saved = JSON.stringify({ ...initialState, settings })
+  storage.setItem(storageKey, saved)
+  expect(loadState(storage).state).toEqual(initialState)
+  expect(loadState(storage).error).toBeTruthy()
+  expect(storage.getItem()).toBe(saved)
+})
+
 test('empty storage opens the initial state without an error or writing data', () => {
   const storage = memoryStorage()
   expect(loadState(storage)).toEqual({ state: initialState, error: null })
@@ -34,7 +68,7 @@ test('creates and renames a deck that can be restored after reload', () => {
   const created = commitChange(storage, initialState, { type: 'create', id: 'one', name: 'French' })
   expect(loadState(storage).state).toEqual(created)
   const renamed = commitChange(storage, created, { type: 'rename', id: 'one', name: 'Spanish' })
-  expect(loadState(storage).state).toEqual({ decks: [{ id: 'one', name: 'Spanish' }], flashcards: [] })
+  expect(loadState(storage).state).toEqual({ ...initialState, decks: [{ id: 'one', name: 'Spanish' }] })
   expect(renamed.decks[0].name).toBe('Spanish')
 })
 
@@ -134,13 +168,14 @@ test('loads decks saved before flashcard management', () => {
   const storage = memoryStorage()
   storage.setItem(storageKey, '{"decks":[{"id":"one","name":"French"}]}')
   expect(loadState(storage)).toEqual({
-    state: { decks: [{ id: 'one', name: 'French' }], flashcards: [] }, error: null,
+    state: { ...initialState, decks: [{ id: 'one', name: 'French' }] }, error: null,
   })
 })
 
 test.each(['one', 'two'])('deleting deck %s saves the cascade and clears only its unfinished session', id => {
   const storage = memoryStorage()
   const state = {
+    settings: { testMode: true },
     decks: [{ id: 'one', name: 'French' }, { id: 'two', name: 'German' }],
     flashcards: [
       { id: 'first', deckId: 'one', question: 'Hello', answer: 'Bonjour', boxNumber: 1 as const, nextReviewAtMs: 1000 },
@@ -162,6 +197,7 @@ test.each(['one', 'two'])('deleting deck %s saves the cascade and clears only it
   const next = commitChange(storage, loaded, { type: 'delete', id })
   const remainingIndex = id === 'one' ? 1 : 0
   expect(next).toEqual({
+    settings: state.settings,
     decks: [state.decks[remainingIndex]],
     flashcards: [state.flashcards[remainingIndex]],
     studySession: id === 'one' ? null : state.studySession,

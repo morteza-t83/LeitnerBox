@@ -2,6 +2,8 @@
 
 Leitner Box is a client-side flashcard project that uses React, TypeScript, and Vite. Create and rename saved decks from the Decks page. Decks are stored in the browser and restored after reloading. Select a deck name to open its flashcard page, where you can add, edit, and remove flashcards. Newly added cards are immediately due in Box 1. Deck totals and due counts update as cards change, and flashcards are restored after reloading. Use Delete deck on the deck page and confirm the prompt to remove the deck, its flashcards, and its unfinished study session.
 
+On the Settings page, enable Test mode to use review intervals of 1, 2, 4, 8, and 16 minutes instead of days for future answers. The setting is saved in the browser, and toggling it preserves existing review times.
+
 ## Local setup
 
 Use Node.js 24 LTS and the pnpm version pinned in `package.json`.
