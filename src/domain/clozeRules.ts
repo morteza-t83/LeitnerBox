@@ -57,13 +57,17 @@ export function editClozeCards(cloze: Cloze, deckId: string, now: number,
   const matches = new Map<number, number>()
   const used = new Set<number>()
   const sameBlankCount = oldBlanks.length === newBlanks.length
-  if (sameBlankCount) {
-    // Unchanged answers at the same occurrence survive edits to surrounding text.
+  function matchSamePositions() {
     newBlanks.forEach((blank, index) => {
-      if (blank.answer !== oldBlanks[index].answer) return
+      if (matches.has(index) || used.has(index) || blank.answer !== oldBlanks[index].answer) return
       matches.set(index, index)
       used.add(index)
     })
+  }
+  // When the whole answer sequence is unchanged, retain occurrence identity
+  // even if the surrounding text now resembles another duplicate blank.
+  if (sameBlankCount && newBlanks.every((blank, index) => blank.answer === oldBlanks[index].answer)) {
+    matchSamePositions()
   }
   function matchRemaining(isMatch: (previous: typeof oldBlanks[number], blank: typeof newBlanks[number]) => boolean) {
     newBlanks.forEach((blank, index) => {
@@ -87,10 +91,15 @@ export function editClozeCards(cloze: Cloze, deckId: string, now: number,
   // answer, even when other blanks were inserted or removed elsewhere.
   matchRemaining((previous, blank) => previous.before === blank.before && previous.after === blank.after)
 
-  if (!sameBlankCount) {
-    // Preserve unclaimed answers when edits also changed their surrounding text.
-    matchRemaining((previous, blank) => previous.answer === blank.answer)
+  // Equal blank counts can also result from removing and inserting occurrences
+  // in the same edit. Match shifted answers after reserving replaced locations.
+  if (sameBlankCount) {
+    matchRemaining((previous, blank) => previous.answer === blank.answer
+      && (previous.before === blank.before || previous.after === blank.after))
+    matchSamePositions()
   }
+  // Preserve unclaimed answers when edits also changed their surrounding text.
+  matchRemaining((previous, blank) => previous.answer === blank.answer)
   const allocatedIds = new Set(existingIds)
   let nextIndex = 0
   return newBlanks.flatMap(({ question, answer }, index) => {

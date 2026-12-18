@@ -122,6 +122,40 @@ test('changing only surrounding text does not swap repeated blank identities', (
   ])
 })
 
+test('removing the first blank and adding a last blank in one edit preserves shifted cards', () => {
+  const created = deckReducer(state, { ...add, sourceText: 'First [[A]]. Second [[B]]. Third [[C]].' })
+  const started = deckReducer(created, { type: 'start-study', id: 'study', deckId: 'deck', now: 1000 })
+  const finished = created.flashcards.reduce((current, card, index) => deckReducer(current, {
+    type: 'record-answer', sessionId: 'study', flashcardId: card.id, outcome: 'correct', now: 2000 + index * 1000,
+  }), started)
+  const edited = deckReducer(finished, { type: 'edit-cloze', id: 'cloze', deckId: 'deck',
+    sourceText: 'Second [[B]]. Third [[C]]. Fourth [[D]].', now: 5000 })
+
+  expect(edited.flashcards).toMatchObject([
+    { id: created.flashcards[1].id, answer: 'B', boxNumber: 2, nextReviewAtMs: 172803000 },
+    { id: created.flashcards[2].id, answer: 'C', boxNumber: 2, nextReviewAtMs: 172804000 },
+    { answer: 'D', boxNumber: 1, nextReviewAtMs: 5000 },
+  ])
+  expect(edited.flashcards.some(card => card.id === created.flashcards[0].id)).toBe(false)
+  expect(created.flashcards.some(card => card.id === edited.flashcards[2].id)).toBe(false)
+})
+
+test('a shifted duplicate answer retains the card belonging to its unchanged neighboring text', () => {
+  const created = deckReducer(state, { ...add, sourceText: 'First [[same]]. Second [[same]]. Third [[C]].' })
+  const started = deckReducer(created, { type: 'start-study', id: 'study', deckId: 'deck', now: 1000 })
+  const finished = created.flashcards.reduce((current, card, index) => deckReducer(current, {
+    type: 'record-answer', sessionId: 'study', flashcardId: card.id, outcome: 'correct', now: 2000 + index * 1000,
+  }), started)
+  const edited = deckReducer(finished, { type: 'edit-cloze', id: 'cloze', deckId: 'deck',
+    sourceText: 'Second [[same]]. Third [[C]]. Fourth [[D]].', now: 5000 })
+
+  expect(edited.flashcards).toMatchObject([
+    { id: created.flashcards[1].id, answer: 'same', boxNumber: 2, nextReviewAtMs: 172803000 },
+    { id: created.flashcards[2].id, answer: 'C', boxNumber: 2, nextReviewAtMs: 172804000 },
+    { answer: 'D', boxNumber: 1, nextReviewAtMs: 5000 },
+  ])
+})
+
 test.each([
   {
     previousSource: 'The [[Earth]] orbits the [[Sun]].',
