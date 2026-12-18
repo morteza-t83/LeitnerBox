@@ -1,17 +1,26 @@
 import type { Deck } from '../domain/Deck'
+import type { Flashcard } from '../domain/Flashcard'
+import { isCardText, isValidFlashcardId } from '../domain/flashcardRules'
 import { isValidDeckId, isValidDeckName } from '../domain/deckRules'
 
 export interface AppState {
   decks: Deck[]
+  flashcards: Flashcard[]
 }
 
-export const initialState: AppState = { decks: [] }
+export const initialState: AppState = { decks: [], flashcards: [] }
 
 export type DeckAction =
   | { type: 'create'; id: string; name: string }
   | { type: 'rename'; id: string; name: string }
+  | { type: 'add-card'; id: string; deckId: string; question: string; answer: string; now: number }
+  | { type: 'edit-card'; id: string; question: string; answer: string }
+  | { type: 'remove-card'; id: string }
 
 export function deckReducer(state: AppState, action: DeckAction): AppState {
+  if (action.type === 'add-card' || action.type === 'edit-card' || action.type === 'remove-card') {
+    return { ...state, flashcards: updateFlashcards(state, action) }
+  }
   const name = action.name.trim()
   const existing = state.decks.find(deck => deck.id === action.id)
   if (action.type === 'create' && existing) throw new Error('Deck ID already exists.')
@@ -28,4 +37,33 @@ export function deckReducer(state: AppState, action: DeckAction): AppState {
       ? [...state.decks, { id: action.id, name }]
       : state.decks.map(deck => deck.id === action.id ? { ...deck, name } : deck),
   }
+}
+
+function updateFlashcards(
+  state: AppState,
+  action: Extract<DeckAction, { type: 'add-card' | 'edit-card' | 'remove-card' }>,
+): Flashcard[] {
+  const existing = state.flashcards.find(card => card.id === action.id)
+  if (action.type === 'remove-card') {
+    if (!existing) throw new Error('Flashcard not found.')
+    return state.flashcards.filter(card => card.id !== action.id)
+  }
+
+  const question = action.question.trim()
+  const answer = action.answer.trim()
+  if (!isCardText(question) || !isCardText(answer)) {
+    throw new Error('Enter both a question and an answer.')
+  }
+  if (action.type === 'edit-card') {
+    if (!existing) throw new Error('Flashcard not found.')
+    return state.flashcards.map(card => card.id === action.id ? { ...card, question, answer } : card)
+  }
+
+  if (!state.decks.some(deck => deck.id === action.deckId)) throw new Error('Deck not found.')
+  if (!isValidFlashcardId(action.id) || existing) throw new Error('Invalid or duplicate flashcard ID.')
+  if (!Number.isFinite(action.now)) throw new Error('Invalid review time.')
+  return [...state.flashcards, {
+    id: action.id, deckId: action.deckId, question, answer,
+    boxNumber: 1, nextReviewAtMs: action.now,
+  }]
 }

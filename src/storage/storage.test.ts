@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { getDeckCounts } from '../domain/flashcardRules'
 import { initialState } from '../state/deckReducer'
 import { loadState, storageKey } from './storage'
 import { commitChange } from '../state/commitChange'
@@ -16,7 +17,7 @@ test('creates and renames a deck that can be restored after reload', () => {
   const created = commitChange(storage, initialState, { type: 'create', id: 'one', name: 'French' })
   expect(loadState(storage).state).toEqual(created)
   const renamed = commitChange(storage, created, { type: 'rename', id: 'one', name: 'Spanish' })
-  expect(loadState(storage).state).toEqual({ decks: [{ id: 'one', name: 'Spanish' }] })
+  expect(loadState(storage).state).toEqual({ decks: [{ id: 'one', name: 'Spanish' }], flashcards: [] })
   expect(renamed.decks[0].name).toBe('Spanish')
 })
 
@@ -43,4 +44,35 @@ test.each(['.', '..', '\ud800'])('recovers from a saved deck with an unsafe URL 
   storage.setItem(storageKey, JSON.stringify({ decks: [{ id, name: 'French' }] }))
   expect(loadState(storage).state).toEqual(initialState)
   expect(loadState(storage).error).toBeTruthy()
+})
+
+
+test('card changes survive reload and preserve review state', () => {
+  const storage = memoryStorage()
+  let state = commitChange(storage, initialState, { type: 'create', id: 'one', name: 'French' })
+  state = commitChange(storage, state, {
+    type: 'add-card', id: 'card', deckId: 'one', question: ' Hello ', answer: ' Bonjour ', now: 1000,
+  })
+  expect(getDeckCounts(loadState(storage).state.flashcards, 'one', 1000)).toEqual({ total: 1, due: 1 })
+  expect(loadState(storage).state.flashcards).toEqual([
+    { id: 'card', deckId: 'one', question: 'Hello', answer: 'Bonjour', boxNumber: 1, nextReviewAtMs: 1000 },
+  ])
+  state = commitChange(storage, loadState(storage).state, {
+    type: 'edit-card', id: 'card', question: 'Goodbye', answer: 'Au revoir',
+  })
+  expect(loadState(storage).state.flashcards[0]).toEqual({
+    id: 'card', deckId: 'one', question: 'Goodbye', answer: 'Au revoir', boxNumber: 1, nextReviewAtMs: 1000,
+  })
+  expect(getDeckCounts(loadState(storage).state.flashcards, 'one', 1000)).toEqual({ total: 1, due: 1 })
+  commitChange(storage, state, { type: 'remove-card', id: 'card' })
+  expect(getDeckCounts(loadState(storage).state.flashcards, 'one', 1000)).toEqual({ total: 0, due: 0 })
+  expect(loadState(storage).state.flashcards).toEqual([])
+})
+
+test('loads decks saved before flashcard management', () => {
+  const storage = memoryStorage()
+  storage.setItem(storageKey, '{"decks":[{"id":"one","name":"French"}]}')
+  expect(loadState(storage)).toEqual({
+    state: { decks: [{ id: 'one', name: 'French' }], flashcards: [] }, error: null,
+  })
 })

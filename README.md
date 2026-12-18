@@ -1,6 +1,6 @@
 # Leitner Box
 
-Leitner Box is a client-side flashcard project that uses React, TypeScript, and Vite. Create and rename saved decks from the Decks page. Decks are stored in the browser and restored after reloading. Select a deck name to open its flashcard page.
+Leitner Box is a client-side flashcard project that uses React, TypeScript, and Vite. Create and rename saved decks from the Decks page. Decks are stored in the browser and restored after reloading. Select a deck name to open its flashcard page, where you can add, edit, and remove flashcards. Newly added cards are immediately due in Box 1. Deck totals and due counts update as cards change, and flashcards are restored after reloading.
 
 ## Local setup
 
