@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { getDeckCounts } from '../domain/flashcardRules'
 import { initialState } from '../state/deckReducer'
 import { loadState, storageKey } from './storage'
@@ -75,4 +75,36 @@ test('loads decks saved before flashcard management', () => {
   expect(loadState(storage)).toEqual({
     state: { decks: [{ id: 'one', name: 'French' }], flashcards: [] }, error: null,
   })
+})
+
+test.each(['one', 'two'])('deleting deck %s saves the cascade and clears only its unfinished session', id => {
+  const storage = memoryStorage()
+  const state = {
+    decks: [{ id: 'one', name: 'French' }, { id: 'two', name: 'German' }],
+    flashcards: [
+      { id: 'first', deckId: 'one', question: 'Hello', answer: 'Bonjour', boxNumber: 1 as const, nextReviewAtMs: 1000 },
+      { id: 'second', deckId: 'two', question: 'Hello', answer: 'Hallo', boxNumber: 3 as const, nextReviewAtMs: 2000 },
+    ],
+    studySession: {
+      id: 'session', deckId: 'one', mode: 'regular' as const, flashcardIds: ['first'],
+      answerHistory: [], undoNumber: 0, elapsedMs: 0, lastStartedAtMs: 1000,
+    },
+  }
+  storage.setItem(storageKey, JSON.stringify(state))
+  expect(loadState(storage).state).toEqual(state)
+  const write = vi.spyOn(storage, 'setItem')
+  const loaded = loadState(storage).state
+  const unavailable = { ...storage, setItem: () => { throw new Error('disk full') } }
+  expect(() => commitChange(unavailable, loaded, { type: 'delete', id })).toThrow('Please try again')
+  expect(loadState(storage).state).toEqual(state)
+
+  const next = commitChange(storage, loaded, { type: 'delete', id })
+  const remainingIndex = id === 'one' ? 1 : 0
+  expect(next).toEqual({
+    decks: [state.decks[remainingIndex]],
+    flashcards: [state.flashcards[remainingIndex]],
+    studySession: id === 'one' ? null : state.studySession,
+  })
+  expect(write).toHaveBeenCalledTimes(1)
+  expect(loadState(storage).state).toEqual(next)
 })

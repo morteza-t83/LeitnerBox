@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { DeckForm } from '../components/DeckForm'
 import { DeckFlashcards } from './DeckFlashcards'
 import { getDeckCounts } from '../domain/flashcardRules'
@@ -7,6 +7,7 @@ import { useDecks } from '../state/DeckContext'
 
 export function DeckPage() {
   const { deckId } = useParams()
+  const navigate = useNavigate()
   const { state, now, dispatch } = useDecks()
   const [renaming, setRenaming] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -19,10 +20,20 @@ export function DeckPage() {
       <Link to="/decks">Back to decks</Link>
       <div className="heading">
         <h1>{deck.name}</h1>
-        {!renaming && <button className="secondary" onClick={() => {
-          setError(null)
-          setRenaming(true)
-        }}>Rename deck</button>}
+        {!renaming && (
+          <div className="actions">
+            <button className="secondary" onClick={() => {
+              setError(null)
+              setRenaming(true)
+            }}>Rename deck</button>
+            <button className="danger" onClick={() => {
+              if (!window.confirm(`Delete “${deck.name}” and all its flashcards and unfinished study session?`)) return
+              const problem = dispatch({ type: 'delete', id: deck.id })
+              setError(problem)
+              if (!problem) navigate('/decks', { replace: true })
+            }}>Delete deck</button>
+          </div>
+        )}
       </div>
       {renaming && (
         <DeckForm key={deck.id} initialName={deck.name} submitLabel="Save name" error={error} onCancel={() => setRenaming(false)}
@@ -33,6 +44,7 @@ export function DeckPage() {
           }}
         />
       )}
+      {!renaming && error && <p className="error" role="alert">{error}</p>}
       <p className="due">{getDeckCounts(state.flashcards, deck.id, now).due} due for review</p>
       <DeckFlashcards key={deck.id} deckId={deck.id} />
     </section>

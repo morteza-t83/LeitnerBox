@@ -1,11 +1,13 @@
 import type { Deck } from '../domain/Deck'
 import type { Flashcard } from '../domain/Flashcard'
+import type { StudySession } from '../domain/StudySession'
 import { isCardText, isValidFlashcardId } from '../domain/flashcardRules'
 import { isValidDeckId, isValidDeckName } from '../domain/deckRules'
 
 export interface AppState {
   decks: Deck[]
   flashcards: Flashcard[]
+  studySession?: StudySession | null
 }
 
 export const initialState: AppState = { decks: [], flashcards: [] }
@@ -13,11 +15,21 @@ export const initialState: AppState = { decks: [], flashcards: [] }
 export type DeckAction =
   | { type: 'create'; id: string; name: string }
   | { type: 'rename'; id: string; name: string }
+  | { type: 'delete'; id: string }
   | { type: 'add-card'; id: string; deckId: string; question: string; answer: string; now: number }
   | { type: 'edit-card'; id: string; question: string; answer: string }
   | { type: 'remove-card'; id: string }
 
 export function deckReducer(state: AppState, action: DeckAction): AppState {
+  if (action.type === 'delete') {
+    if (!state.decks.some(deck => deck.id === action.id)) throw new Error('Deck not found.')
+    return {
+      ...state,
+      decks: state.decks.filter(deck => deck.id !== action.id),
+      flashcards: state.flashcards.filter(card => card.deckId !== action.id),
+      ...(state.studySession?.deckId === action.id ? { studySession: null } : {}),
+    }
+  }
   if (action.type === 'add-card' || action.type === 'edit-card' || action.type === 'remove-card') {
     return { ...state, flashcards: updateFlashcards(state, action) }
   }
