@@ -2,7 +2,7 @@ import type { Deck } from './Deck'
 import type { Flashcard } from './Flashcard'
 import { isBoxNumber, isCardText, isValidFlashcardId } from './flashcardRules'
 import { isValidDeckId, isValidDeckName } from './deckRules'
-import { hasValidClozeMetadata } from './clozeRules'
+import { hasValidClozeMetadata, hasValidClozeGroups } from './clozeRules'
 
 export function isDeck(value: unknown): value is Deck {
   return typeof value === 'object' && value !== null
@@ -36,5 +36,6 @@ export function getDeckDataError({ decks, flashcards }: DeckData): string | null
   if (new Set(decks.map(deck => deck.name)).size !== decks.length) return 'Duplicate deck name.'
   if (new Set(flashcards.map(card => card.id)).size !== flashcards.length) return 'Duplicate flashcard ID.'
   if (flashcards.some(card => !deckIds.has(card.deckId))) return 'Flashcard refers to a missing deck.'
+  if (!hasValidClozeGroups(flashcards)) return 'Invalid cloze card group.'
   return null
 }

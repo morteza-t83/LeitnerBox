@@ -11,7 +11,7 @@ import { isValidDeckId, isValidDeckName } from '../domain/deckRules'
 import { getAnsweredCount, getCurrentCardId, getDueCards, getStudyResults, hasExpired } from '../domain/studyRules'
 import type { RegularOutcome } from '../domain/studyRules'
 import { scheduleReview } from '../domain/leitnerRules'
-import { createClozeCards } from '../domain/clozeRules'
+import { createClozeCards, editClozeCards, getCloze } from '../domain/clozeRules'
 
 export interface AppState {
   decks: Deck[]
@@ -30,6 +30,7 @@ export type DeckAction =
   | { type: 'delete'; id: string }
   | { type: 'add-card'; id: string; deckId: string; question: string; answer: string; now: number }
   | { type: 'add-cloze'; id: string; deckId: string; sourceText: string; now: number }
+  | { type: 'edit-cloze'; id: string; deckId: string; sourceText: string; now: number }
   | { type: 'edit-card'; id: string; question: string; answer: string }
   | { type: 'remove-card'; id: string }
   | { type: 'set-test-mode'; testMode: boolean }
@@ -79,6 +80,19 @@ export function deckReducer(state: AppState, action: DeckAction): AppState {
     const existingIds = new Set(state.flashcards.map(card => card.id))
     if (cards.some(card => existingIds.has(card.id))) throw new Error('Duplicate flashcard ID.')
     return { ...state, flashcards: [...state.flashcards, ...cards] }
+  }
+  if (action.type === 'edit-cloze') {
+    if (!Number.isFinite(action.now)) throw new Error('Invalid review time.')
+    const group = state.flashcards.filter(card => card.deckId === action.deckId && getCloze(card)?.id === action.id)
+    if (!group.length) throw new Error('Cloze sentence not found.')
+    const existingIds = new Set(state.flashcards.map(card => card.id))
+    const updated = editClozeCards({ id: action.id, sourceText: action.sourceText }, action.deckId, action.now, group, existingIds)
+    const updatedIds = new Set(updated.map(card => card.id))
+    if (group.some(card => !updatedIds.has(card.id) && state.studySession?.flashcardIds.includes(card.id))) {
+      throw new Error('Finish your study session before removing or replacing its flashcards.')
+    }
+    const groupIds = new Set(group.map(card => card.id))
+    return { ...state, flashcards: [...state.flashcards.filter(card => !groupIds.has(card.id)), ...updated] }
   }
   if (action.type === 'add-card' || action.type === 'edit-card' || action.type === 'remove-card') {
     return { ...state, flashcards: updateFlashcards(state, action) }
