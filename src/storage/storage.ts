@@ -23,8 +23,7 @@ function isFlashcard(value: unknown): value is Flashcard {
     && 'question' in value && isCardText(value.question)
     && 'answer' in value && isCardText(value.answer)
     && 'boxNumber' in value && isBoxNumber(value.boxNumber)
-    && 'nextReviewAtMs' in value && typeof value.nextReviewAtMs === 'number'
-    && Number.isFinite(value.nextReviewAtMs)
+    && 'nextReviewAtMs' in value && isFiniteNumber(value.nextReviewAtMs)
 }
 
 function isFiniteNumber(value: unknown): value is number {
@@ -68,6 +67,12 @@ function parseAppState(value: unknown): AppState | null {
   if (!('studySession' in value)) return { decks, flashcards }
   const studySession = value.studySession
   if (studySession !== null && (!isStudySession(studySession) || !deckIds.has(studySession.deckId))) return null
+  if (studySession) {
+    const sessionCardIds = new Set(studySession.flashcardIds)
+    if (sessionCardIds.size !== studySession.flashcardIds.length
+        || flashcards.some(card => sessionCardIds.has(card.id) && card.deckId !== studySession.deckId)
+        || studySession.answerHistory.some(answer => !sessionCardIds.has(answer.flashcardId))) return null
+  }
   return { decks, flashcards, studySession }
 }
 

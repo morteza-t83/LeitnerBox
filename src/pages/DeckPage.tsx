@@ -36,7 +36,10 @@ export function DeckPage() {
         )}
       </div>
       {renaming && (
-        <DeckForm key={deck.id} initialName={deck.name} submitLabel="Save name" error={error} onCancel={() => setRenaming(false)}
+        <DeckForm key={deck.id} initialName={deck.name} submitLabel="Save name" error={error} onCancel={() => {
+          setRenaming(false)
+          setError(null)
+        }}
           onSubmit={name => {
             const problem = dispatch({ type: 'rename', id: deck.id, name })
             setError(problem)

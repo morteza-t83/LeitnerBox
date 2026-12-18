@@ -108,3 +108,27 @@ test.each(['one', 'two'])('deleting deck %s saves the cascade and clears only it
   expect(write).toHaveBeenCalledTimes(1)
   expect(loadState(storage).state).toEqual(next)
 })
+
+test.each([
+  { mode: 'invalid' },
+  { flashcardIds: ['first', 'first'] },
+  { flashcardIds: ['second'] },
+])('rejects invalid session data (%j) without overwriting storage', invalid => {
+  const storage = memoryStorage()
+  const saved = JSON.stringify({
+    decks: [{ id: 'one', name: 'French' }, { id: 'two', name: 'German' }],
+    flashcards: [
+      { id: 'first', deckId: 'one', question: 'Hello', answer: 'Bonjour', boxNumber: 1, nextReviewAtMs: 1000 },
+      { id: 'second', deckId: 'two', question: 'Hello', answer: 'Hallo', boxNumber: 3, nextReviewAtMs: 2000 },
+    ],
+    studySession: {
+      id: 'session', deckId: 'one', mode: 'regular', flashcardIds: ['first'],
+      answerHistory: [], undoNumber: 0, elapsedMs: 0, lastStartedAtMs: 1000,
+      ...invalid,
+    },
+  })
+  storage.setItem(storageKey, saved)
+  expect(loadState(storage).state).toEqual(initialState)
+  expect(loadState(storage).error).toBeTruthy()
+  expect(storage.getItem()).toBe(saved)
+})
