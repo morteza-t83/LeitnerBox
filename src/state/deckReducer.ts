@@ -19,6 +19,7 @@ export interface AppState {
   settings: Settings
   studySession?: StudySession | null
   studyResults?: ReturnType<typeof getStudyResults>
+  undoFloor?: number
 }
 
 export const initialState: AppState = { decks: [], flashcards: [], settings: { testMode: false } }
@@ -36,11 +37,14 @@ export type DeckAction =
   | { type: 'set-test-mode'; testMode: boolean }
   | { type: 'start-study'; id: string; deckId: string; now: number; mode?: StudySession['mode'] }
   | { type: 'record-answer'; sessionId: string; flashcardId: string; outcome: RegularOutcome; now: number; deadline?: number }
+  | { type: 'undo-answer'; sessionId: string; flashcardId: string }
+  | { type: 'redo-answer'; sessionId: string; flashcardId: string }
   | { type: 'end-study'; sessionId: string; now: number; flashcardId?: string; deadline?: number }
 
 export function deckReducer(state: AppState, action: DeckAction): AppState {
   if (action.type === 'import') return importDecks(state, action.data, action.confirmedReplacements)
   if (action.type === 'record-answer') return recordAnswer(state, action)
+  if (action.type === 'undo-answer' || action.type === 'redo-answer') return changeAnswer(state, action)
   if (action.type === 'end-study') {
     if (state.studySession?.id !== action.sessionId) throw new Error('Study session not found.')
     if (!Number.isFinite(action.now)) throw new Error('Invalid study end time.')
@@ -52,7 +56,7 @@ export function deckReducer(state: AppState, action: DeckAction): AppState {
       if (!updated.studySession) return updated
       return { ...updated, studySession: null, studyResults: getStudyResults(updated.studySession, action.now) }
     }
-    return { ...state, studySession: null, studyResults: getStudyResults(state.studySession, action.now) }
+    return { ...state, studySession: null, undoFloor: undefined, studyResults: getStudyResults(state.studySession, action.now) }
   }
   if (action.type === 'start-study') {
     if (state.studySession) throw new Error('Resume your unfinished study session first.')
@@ -60,7 +64,7 @@ export function deckReducer(state: AppState, action: DeckAction): AppState {
     if (!action.id.trim() || !Number.isFinite(action.now)) throw new Error('Invalid study session.')
     const cards = getDueCards(state.flashcards, action.deckId, action.now)
     if (!cards.length) throw new Error('No flashcards are due for review.')
-    return { ...state, studyResults: undefined, studySession: {
+    return { ...state, studyResults: undefined, undoFloor: undefined, studySession: {
       id: action.id, deckId: action.deckId, mode: action.mode ?? 'regular', flashcardIds: cards.map(card => card.id),
       answerHistory: [], undoNumber: 0, elapsedMs: 0, lastStartedAtMs: action.now,
     } }
@@ -175,6 +179,26 @@ function recordAnswer(state: AppState, action: Extract<DeckAction, { type: 'reco
     ...state,
     flashcards: state.flashcards.map(item => item.id === card.id ? { ...item, ...review } : item),
     studySession: finished ? null : updatedSession,
-    ...(finished ? { studyResults: getStudyResults(updatedSession, action.now) } : {}),
+    ...(finished ? { undoFloor: undefined, studyResults: getStudyResults(updatedSession, action.now) } : {}),
+  }
+}
+
+function changeAnswer(state: AppState, action: Extract<DeckAction, { type: 'undo-answer' | 'redo-answer' }>): AppState {
+  const session = state.studySession
+  if (!session || session.mode !== 'regular' || session.id !== action.sessionId
+      || getCurrentCardId(session) !== action.flashcardId) throw new Error('Answer history is unavailable.')
+  const undo = action.type === 'undo-answer'
+  const answered = getAnsweredCount(session)
+  if (undo ? answered <= (state.undoFloor ?? 0) : session.undoNumber === 0) {
+    throw new Error('There is no answer to undo or redo.')
+  }
+  const answer = session.answerHistory[undo ? answered - 1 : answered]
+  const review = undo
+    ? { boxNumber: answer.previousBox, nextReviewAtMs: answer.previousNextReviewAtMs }
+    : { boxNumber: answer.nextBox, nextReviewAtMs: answer.nextReviewAtMs }
+  return {
+    ...state,
+    flashcards: state.flashcards.map(card => card.id === answer.flashcardId ? { ...card, ...review } : card),
+    studySession: { ...session, undoNumber: session.undoNumber + (undo ? 1 : -1) },
   }
 }

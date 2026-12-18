@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { deckReducer, initialState } from './deckReducer'
 import type { AppState } from './deckReducer'
+import { getStudyCounts } from '../domain/studyRules'
 
 const state: AppState = {
   ...initialState,
@@ -82,4 +83,36 @@ test('ending timed study at expiry records the expired card and leaves remaining
   expect(ended.studyResults).toMatchObject({ correct: 0, incorrect: 1, timeouts: 1 })
   expect(ended.studySession).toBeNull()
   expect(ended.flashcards[0]).toEqual(state.flashcards[0])
+})
+
+test('undo restores the latest regular answer and redo reapplies its original review schedule', () => {
+  const started = deckReducer(state, start)
+  const graded = deckReducer(started, { type: 'record-answer', sessionId: 'session', flashcardId: 'first', outcome: 'correct', now: 400 })
+  const undone = deckReducer(graded, { type: 'undo-answer', sessionId: 'session', flashcardId: 'second' })
+  expect(undone.flashcards).toEqual(started.flashcards)
+  expect(undone.studySession?.undoNumber).toBe(1)
+  expect(undone.studySession && getStudyCounts(undone.studySession)).toEqual({ total: 2, correct: 0, incorrect: 0 })
+  const redone = deckReducer(undone, { type: 'redo-answer', sessionId: 'session', flashcardId: 'first' })
+  expect(redone.flashcards).toEqual(graded.flashcards)
+  expect(redone.studySession).toEqual(graded.studySession)
+  expect(redone.studySession && getStudyCounts(redone.studySession)).toEqual({ total: 2, correct: 1, incorrect: 0 })
+})
+
+test('new answers discard redo; timed and ended sessions reject history changes', () => {
+  const grade = { type: 'record-answer', sessionId: 'session', flashcardId: 'first', outcome: 'correct', now: 400 } as const
+  const undo = { type: 'undo-answer', sessionId: 'session', flashcardId: 'second' } as const
+  const redo = { type: 'redo-answer', sessionId: 'session', flashcardId: 'first' } as const
+  const started = deckReducer(state, start)
+  const graded = deckReducer(started, grade)
+  const undone = deckReducer(graded, undo)
+  const changed = deckReducer(undone, { ...grade, outcome: 'incorrect' })
+  expect(changed.studySession?.answerHistory).toHaveLength(1)
+  expect(changed.studySession?.answerHistory[0].outcome).toBe('incorrect')
+  expect(() => deckReducer(changed, { ...redo, flashcardId: 'second' })).toThrow()
+  const timed = deckReducer(deckReducer(state, { ...start, mode: 'timed' }), { ...grade, deadline: 15300 })
+  expect(() => deckReducer(timed, undo)).toThrow()
+  expect(() => deckReducer(timed, { ...redo, flashcardId: 'second' })).toThrow()
+  const ended = deckReducer(undone, { type: 'end-study', sessionId: 'session', now: 500 })
+  expect(ended.studyResults).toMatchObject({ correct: 0, incorrect: 0, boxesChanged: 0 })
+  expect(() => deckReducer(ended, redo)).toThrow()
 })
