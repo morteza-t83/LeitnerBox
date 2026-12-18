@@ -10,6 +10,8 @@ Enable Timed mode before starting a session to give each card a 15-second deadli
 
 Open All Flashcards to search questions and answers across decks as you type. Combine your search with the All, Due, or Not Due review-status filter. Results show each card's deck and review status.
 
+On Settings, choose Export decks and flashcards (JSON) to download `leitner-box.json`. The file contains `decks` and `flashcards` arrays with their IDs, deck relationships, box numbers, and next review times.
+
 ## Local setup
 
 Use Node.js 24 LTS and the pnpm version pinned in `package.json`.

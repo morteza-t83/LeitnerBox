@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useDecks } from '../state/DeckContext'
+import { downloadDecks } from '../storage/exportData'
 
 export function SettingsPage() {
   const { state, dispatch } = useDecks()
@@ -23,6 +24,13 @@ export function SettingsPage() {
           Changes apply to future answers. Existing review times are preserved.
         </p>
         {error && <p className="error" role="alert">{error}</p>}
+      </div>
+      <h2>Data export</h2>
+      <div className="settings-panel">
+        <button type="button" onClick={() => downloadDecks(state.decks, state.flashcards)}>
+          Export decks and flashcards (JSON)
+        </button>
+        <p>Download all decks and flashcards with their current review progress.</p>
       </div>
     </section>
   )
