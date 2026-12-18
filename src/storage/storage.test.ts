@@ -266,6 +266,76 @@ test('reload restores the queue and recorded answer together, including running 
   expect(ended.flashcards[2]).toEqual(state.flashcards[2])
 })
 
+test('rejects a saved correct answer with an impossible box transition', () => {
+  const storage = memoryStorage()
+  const saved = JSON.stringify({
+    decks: [{ id: 'deck', name: 'Science' }], settings: { testMode: true },
+    flashcards: [
+      { id: 'first', deckId: 'deck', question: 'Q', answer: 'A', boxNumber: 5, nextReviewAtMs: 120200 },
+      { id: 'second', deckId: 'deck', question: 'Q2', answer: 'A2', boxNumber: 1, nextReviewAtMs: 100 },
+    ],
+    studySession: { id: 'session', deckId: 'deck', mode: 'regular', flashcardIds: ['first', 'second'],
+      answerHistory: [{ flashcardId: 'first', outcome: 'correct', previousBox: 1, nextBox: 5,
+        previousNextReviewAtMs: 100, nextReviewAtMs: 120200 }], undoNumber: 0, elapsedMs: 0, lastStartedAtMs: 100 },
+  })
+  storage.setItem(storageKey, saved)
+
+  expect(loadState(storage).state).toEqual(initialState)
+  expect(loadState(storage).error).toBeTruthy()
+  expect(storage.getItem()).toBe(saved)
+})
+
+test.each([
+  { description: 'regular session timeout', answer: { outcome: 'timeout', nextBox: 1 }, card: { boxNumber: 1 } },
+  { description: 'saved box mismatch', answer: {}, card: { boxNumber: 3 } },
+  { description: 'saved review time mismatch', answer: {}, card: { nextReviewAtMs: 120201 } },
+  { description: 'invalid previous review date', answer: { previousNextReviewAtMs: 1e20 }, card: {} },
+  { description: 'invalid next review date', answer: { nextReviewAtMs: 1e20 }, card: {} },
+])('rejects inconsistent saved history: $description', ({ answer, card }) => {
+  const storage = memoryStorage()
+  const saved = JSON.stringify({
+    decks: [{ id: 'deck', name: 'Science' }], settings: { testMode: true },
+    flashcards: [
+      { id: 'first', deckId: 'deck', question: 'Q', answer: 'A', boxNumber: 2, nextReviewAtMs: 120200, ...card },
+      { id: 'second', deckId: 'deck', question: 'Q2', answer: 'A2', boxNumber: 1, nextReviewAtMs: 100 },
+    ],
+    studySession: { id: 'session', deckId: 'deck', mode: 'regular', flashcardIds: ['first', 'second'],
+      answerHistory: [{ flashcardId: 'first', outcome: 'correct', previousBox: 1, nextBox: 2,
+        previousNextReviewAtMs: 100, nextReviewAtMs: 120200, ...answer }], undoNumber: 0, elapsedMs: 0, lastStartedAtMs: 100 },
+  })
+  storage.setItem(storageKey, saved)
+
+  expect(loadState(storage).state).toEqual(initialState)
+  expect(loadState(storage).error).toBeTruthy()
+  expect(storage.getItem()).toBe(saved)
+})
+
+test('rejects a timed session with an undone answer', () => {
+  const storage = memoryStorage()
+  storage.setItem(storageKey, JSON.stringify({
+    decks: [{ id: 'deck', name: 'Science' }], settings: { testMode: true },
+    flashcards: [{ id: 'first', deckId: 'deck', question: 'Q', answer: 'A', boxNumber: 1, nextReviewAtMs: 100 }],
+    studySession: { id: 'session', deckId: 'deck', mode: 'timed', flashcardIds: ['first'],
+      answerHistory: [{ flashcardId: 'first', outcome: 'correct', previousBox: 1, nextBox: 2,
+        previousNextReviewAtMs: 100, nextReviewAtMs: 120200 }], undoNumber: 1, elapsedMs: 0, lastStartedAtMs: 100 },
+  }))
+  expect(loadState(storage).state).toEqual(initialState)
+  expect(loadState(storage).error).toBeTruthy()
+})
+
+test('restores a genuine timed timeout even after changing test mode', () => {
+  const storage = memoryStorage()
+  let state = commitChange(storage, initialState, { type: 'create', id: 'deck', name: 'Science' })
+  for (const id of ['one', 'two']) {
+    state = commitChange(storage, state, { type: 'add-card', id, deckId: 'deck', question: id, answer: 'A', now: 100 })
+  }
+  state = commitChange(storage, state, { type: 'start-study', id: 'session', deckId: 'deck', now: 100, mode: 'timed' })
+  state = commitChange(storage, state, { type: 'record-answer', sessionId: 'session', flashcardId: 'one', outcome: 'incorrect', now: 15100, deadline: 15100 })
+  state = commitChange(storage, state, { type: 'set-test-mode', testMode: true })
+  expect(loadState(storage)).toEqual({ state, error: null })
+  expect(state.studySession?.answerHistory[0].outcome).toBe('timeout')
+})
+
 test('edited cloze source and independent review schedules survive reload and export/import', () => {
   const storage = memoryStorage()
   const deck = commitChange(storage, initialState, { type: 'create', id: 'deck', name: 'Science' })

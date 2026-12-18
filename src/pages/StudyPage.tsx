@@ -2,10 +2,14 @@ import { useEffect, useEffectEvent, useState } from 'react'
 import { Link } from 'react-router'
 import type { Flashcard } from '../domain/Flashcard'
 import type { StudySession } from '../domain/StudySession'
-import { canRedoAnswer, canUndoAnswer, getAnsweredCount, getCardDeadline, getCurrentCardId, getSecondsRemaining, getStudyCounts, hasExpired, timedCardSeconds, timedWarningSeconds } from '../domain/studyRules'
+import { canRedoAnswer, canUndoAnswer, getAnsweredCount, getCurrentCardId, getSecondsRemaining, getStudyCounts, hasExpired, timedCardSeconds, timedWarningSeconds } from '../domain/studyRules'
 import type { getStudyResults, RegularOutcome } from '../domain/studyRules'
 import { useDecks } from '../state/DeckContext'
 import { StudyResults } from './StudyResults'
+import { createStudyDeadlineTracker } from './studyDeadline'
+
+// Route changes reuse this tracker. A full page reload creates a new one.
+const deadlineFor = createStudyDeadlineTracker()
 
 export function StudyPage() {
   const { state } = useDecks()
@@ -35,8 +39,8 @@ function StudyCard({ session, card, onFinish }: {
   const { state, dispatch } = useDecks()
   const [revealed, setRevealed] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [deadline] = useState(() => session.mode === 'timed' ? getCardDeadline(Date.now()) : undefined)
-  const [seconds, setSeconds] = useState(timedCardSeconds)
+  const [deadline] = useState(() => session.mode === 'timed' ? deadlineFor(session.id, card.id, Date.now()) : undefined)
+  const [seconds, setSeconds] = useState(() => deadline === undefined ? timedCardSeconds : getSecondsRemaining(deadline, Date.now()))
   const warning = seconds <= timedWarningSeconds
   const { total, correct, incorrect } = getStudyCounts(session)
   const answered = getAnsweredCount(session)

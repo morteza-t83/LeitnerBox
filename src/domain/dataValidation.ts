@@ -17,12 +17,16 @@ export function isFlashcard(value: unknown): value is Flashcard {
     && 'question' in value && isCardText(value.question)
     && 'answer' in value && isCardText(value.answer)
     && 'boxNumber' in value && isBoxNumber(value.boxNumber)
-    && 'nextReviewAtMs' in value && isFiniteNumber(value.nextReviewAtMs) && Math.abs(value.nextReviewAtMs) <= 8.64e15
+    && 'nextReviewAtMs' in value && isReviewTime(value.nextReviewAtMs)
     && hasValidClozeMetadata(value)
 }
 
 export function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)
+}
+
+export function isReviewTime(value: unknown): value is number {
+  return isFiniteNumber(value) && Math.abs(value) <= 8.64e15
 }
 
 export interface DeckData {

@@ -5,3 +5,5 @@ logs/
 .env.local
 .env.*.local
 /docs/report-notes.md
+/.idea/
+/report/
