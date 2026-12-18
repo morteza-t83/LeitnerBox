@@ -1,0 +1,21 @@
+import { expect, test } from 'vitest'
+import { deckReducer, initialState } from './deckReducer'
+
+test('creates a deck with its supplied unique identity and trimmed name', () => {
+  const state = deckReducer(initialState, { type: 'create', id: 'one', name: '  French  ' })
+  expect(state.decks).toEqual([{ id: 'one', name: 'French' }])
+})
+
+test.each(['', '  ', 'French'])('rejects invalid create and rename names (%j)', name => {
+  const state = { decks: [{ id: 'one', name: 'French' }, { id: 'two', name: 'German' }] }
+  expect(() => deckReducer(state, { type: 'create', id: 'three', name })).toThrow()
+  expect(() => deckReducer(state, { type: 'rename', id: 'two', name })).toThrow()
+  expect(state.decks[1].name).toBe('German')
+})
+
+test('renames only the selected deck and allows its current name', () => {
+  const state = { decks: [{ id: 'one', name: 'French' }, { id: 'two', name: 'German' }] }
+  const renamed = deckReducer(state, { type: 'rename', id: 'two', name: 'Spanish' })
+  expect(renamed.decks).toEqual([{ id: 'one', name: 'French' }, { id: 'two', name: 'Spanish' }])
+  expect(deckReducer(renamed, { type: 'rename', id: 'two', name: 'Spanish' })).toEqual(renamed)
+})
