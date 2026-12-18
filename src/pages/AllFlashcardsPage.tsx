@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { filterFlashcards, isDue } from '../domain/flashcardRules'
-import type { ReviewStatus } from '../domain/flashcardRules'
+import type { ReviewStatusFilter } from '../domain/flashcardRules'
 import { useDecks } from '../state/DeckContext'
 
 export function AllFlashcardsPage() {
   const { state, now } = useDecks()
   const [query, setQuery] = useState('')
-  const [status, setStatus] = useState<ReviewStatus>('all')
+  const [status, setStatus] = useState<ReviewStatusFilter>('all')
   const cards = filterFlashcards(state.flashcards, query, status, now)
   const deckNames = new Map(state.decks.map(deck => [deck.id, deck.name]))
 

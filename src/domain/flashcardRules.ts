@@ -25,12 +25,12 @@ export function isDue(card: Flashcard, now: number) {
   return card.nextReviewAtMs <= now
 }
 
-export type ReviewStatus = 'all' | 'due' | 'not-due'
+export type ReviewStatusFilter = 'all' | 'due' | 'not-due'
 
-export function filterFlashcards(cards: readonly Flashcard[], query: string, status: ReviewStatus, now: number) {
-  const search = query.toLowerCase()
+export function filterFlashcards(cards: readonly Flashcard[], query: string, status: ReviewStatusFilter, now: number) {
+  const search = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'iu')
   return cards.filter(card => {
-    const matchesText = card.question.toLowerCase().includes(search) || card.answer.toLowerCase().includes(search)
+    const matchesText = search.test(card.question) || search.test(card.answer)
     const matchesStatus = status === 'all' || isDue(card, now) === (status === 'due')
     return matchesText && matchesStatus
   })

@@ -18,3 +18,11 @@ test('combines case-insensitive question and answer matching with review status 
   expect(filterFlashcards(cards, '', 'due', 1001)).toEqual(cards)
   expect(JSON.stringify(cards)).toBe(original)
 })
+
+test('matches Unicode case variants and treats search punctuation literally', () => {
+  const card: Flashcard = { id: 'a', deckId: 'one', question: 'ΟΣ', answer: 'a.b', boxNumber: 1, nextReviewAtMs: 1000 }
+  expect(filterFlashcards([card], 'Σ', 'all', 1000)).toEqual([card])
+  expect(filterFlashcards([card], 'a.b', 'all', 1000)).toEqual([card])
+  expect(filterFlashcards([card], 'a*b', 'all', 1000)).toEqual([])
+  expect(filterFlashcards([card], '[', 'all', 1000)).toEqual([])
+})
